@@ -286,6 +286,27 @@ def release_reservations(db: sqlite3.Connection, *, robot_id: str | None = None,
     return 0
 
 
+def path_speed_limits(db: sqlite3.Connection, path: list[str]) -> dict[str, int]:
+    """Advisory speed limits for the zones a route passes through.
+
+    Speed is not enforced here — the vehicle obeys its own limits — but a route
+    that ignores a configured restriction entirely would mislead an operator, so
+    the plan reports the limits that apply to it.
+    """
+    if not path:
+        return {}
+    placeholders = ", ".join("?" for _ in path)
+    rows = db.execute(
+        f"SELECT node_id, max_speed FROM zone_rules WHERE max_speed IS NOT NULL AND node_id IN ({placeholders})",
+        tuple(path),
+    ).fetchall()
+    return {row["node_id"]: row["max_speed"] for row in rows}
+
+
+def effective_speed_limit(limits: dict[str, int]) -> int | None:
+    return min(limits.values()) if limits else None
+
+
 def route_between(db: sqlite3.Connection, start: str, goal: str, *, robot_id: str | None = None, now: float | None = None) -> dict[str, Any]:
     edges = db.execute("SELECT source, target FROM map_edges").fetchall()
     blocked = [row[0] for row in db.execute("SELECT node_id FROM map_obstacles WHERE active = 1")]
@@ -315,6 +336,7 @@ def lease_mission_route(
         return {"status": "unrouted", "reason": "destination_not_a_placed_node", "leased_nodes": []}
 
     result = route_between(db, origin.strip(), destination.strip(), robot_id=robot_id, now=now)
+    limits = path_speed_limits(db, result["path"]) if result["path"] else {}
     if not result["path"]:
         return {"status": result["status"], "reason": "no_route_for_mission", "leased_nodes": [], "traffic_applied": result["traffic_applied"]}
 
@@ -331,6 +353,9 @@ def lease_mission_route(
         "status": result["status"],
         "leased_nodes": [lease["node_id"] for lease in leases],
         "traffic_applied": result["traffic_applied"],
+        "speed_limits": limits,
+        "effective_speed_limit": effective_speed_limit(limits),
+        "speed_enforced": False,
     }
 
 
@@ -885,6 +910,7 @@ class Handler(BaseHTTPRequestHandler):
         with connection() as db:
             db.execute("BEGIN IMMEDIATE")
             result = route_between(db, payload["start"], payload["goal"], robot_id=robot_id, now=now)
+            limits = path_speed_limits(db, result["path"]) if result["path"] else {}
             if result["path"] and reserve:
                 leases = traffic.lease_path(result["path"], robot_id=robot_id, mission_id=None, now=now)
                 conflicts = claim_reservations(db, leases, now)
@@ -898,7 +924,13 @@ class Handler(BaseHTTPRequestHandler):
             error = "blocked_by_traffic" if result["status"] == "blocked_by_traffic" else "route_not_found"
             self._send(409, {"error": error, "traffic": result})
             return
-        response: dict[str, Any] = {"path": result["path"], "traffic": result}
+        response: dict[str, Any] = {
+            "path": result["path"],
+            "traffic": result,
+            "speed_limits": limits,
+            "effective_speed_limit": effective_speed_limit(limits),
+            "speed_enforced": False,
+        }
         if leased:
             response["leased_nodes"] = leased
         self._send(200, response)
@@ -951,8 +983,16 @@ class Handler(BaseHTTPRequestHandler):
             if robot is None:
                 self._send(422, {"error": "robot_not_found"})
                 return
-            if robot_payload(robot)["status"] == "offline":
+            robot_state = robot_payload(robot)
+            if robot_state["status"] == "offline":
                 self._send(409, {"error": "robot_offline"})
+                return
+            # Auto-dispatch already excludes robots at or below this charge, but a
+            # manual pick could otherwise send a nearly-empty robot on a job and
+            # defer the charge it needs. Both paths must enforce the same rule.
+            battery = robot_state["battery"]
+            if isinstance(battery, int) and not isinstance(battery, bool) and battery <= charging.CHARGE_THRESHOLD:
+                self._send(409, {"error": "robot_battery_too_low", "battery": battery, "threshold": charging.CHARGE_THRESHOLD})
                 return
             db.execute("UPDATE missions SET robot = ?, status = 'running', started_at = 'اکنون' WHERE id = ?", (robot["id"], mission_id))
             db.execute("INSERT OR IGNORE INTO mission_details(mission_id) VALUES (?)", (mission_id,))
