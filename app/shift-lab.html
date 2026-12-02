@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>موجَک | آزمایشگاه شیفت</title>
+  <style>
+    :root{color-scheme:dark;--ink:#080f1c;--panel:#111a2c;--panel2:#162238;--line:#2b3a55;--text:#e8edf7;--muted:#9cabc4;--cyan:#22d3ee;--green:#6ee7b7;--amber:#fbbf24;--red:#fb7185;--violet:#a78bfa}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 500px at 15% -10%,#12304955,transparent),radial-gradient(900px 400px at 100% 0,#2a1b4a55,transparent),var(--ink);color:var(--text);font:15px/1.85 Tahoma,Arial,sans-serif;min-height:100vh}
+    a{color:var(--cyan)}button{font:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+    .wrap{max-width:1180px;margin:auto;padding:26px 22px 70px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+    .brand{font-size:20px;font-weight:bold;color:#fff}.brand small{display:block;font-weight:normal;color:var(--muted);font-size:12px;letter-spacing:.14em}
+    .back{text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 16px;color:var(--text);background:#ffffff08}
+    .back:hover{border-color:var(--cyan)}
+    .hero{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:stretch;margin-bottom:22px}
+    .hero-card{border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,#142039,#0e1626);padding:24px;position:relative;overflow:hidden}
+    .hero-card::after{content:"";position:absolute;inset-inline-start:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#22d3ee22,transparent 70%)}
+    .kicker{display:inline-flex;gap:8px;align-items:center;font-size:12px;color:var(--amber);border:1px dashed #fbbf2455;border-radius:999px;padding:3px 12px;margin-bottom:12px}
+    h1{font-size:29px;margin:0 0 8px;line-height:1.4}.lede{color:var(--muted);margin:0;max-width:48ch}
+    .controls{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:20px;display:grid;gap:16px;align-content:start}
+    .controls h2{font-size:14px;color:var(--muted);margin:0;font-weight:normal}
+    .seg{display:flex;gap:6px;background:#0b1424;border:1px solid var(--line);border-radius:12px;padding:4px}
+    .seg button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:9px;padding:10px 8px;text-align:center;line-height:1.5}
+    .seg button[aria-pressed="true"]{background:var(--cyan);color:#07141c;font-weight:bold}
+    .steps{display:grid;gap:8px}
+    .step{display:flex;gap:12px;align-items:flex-start;text-align:start;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px 14px;color:var(--text)}
+    .step .m{flex:none;width:44px;font:12px/1.7 monospace;color:var(--muted)}
+    .step[aria-pressed="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)55}
+    .stepper{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel2)}
+    .stepper button{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#0b1424;color:var(--text);font-size:20px}
+    .stepper output{font-weight:bold;font-size:18px}
+    .stepper small{display:block;color:var(--muted);font-size:12px;text-align:center;line-height:1.5}.stepper .lab{flex:1;text-align:center}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:22px}
+    .panel{border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden}
+    .panel-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .panel-head h2{font-size:17px;margin:0}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+    .panel-body{padding:18px 20px}
+    .muted{color:var(--muted)}.tiny{font-size:12.5px}
+    .robot{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;padding:12px 0;border-bottom:1px dashed #2b3a5577}
+    .robot:last-child{border:0}.robot .id{font:13px/1.6 monospace;color:#fff}.robot .model{font-size:12px;color:var(--muted)}
+    .bar{height:9px;border-radius:99px;background:#0b1424;overflow:hidden;border:1px solid #2b3a5577}
+    .bar i{display:block;height:100%;border-radius:99px}
+    .chip{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+    .chip.moving{color:var(--cyan);border-color:#22d3ee44}.chip.waiting{color:var(--green);border-color:#6ee7b744}.chip.charging{color:var(--amber);border-color:#fbbf2444}.chip.offline{color:var(--red);border-color:#fb718544}
+    .callout{margin-top:14px;padding:12px 14px;border-radius:12px;background:#22d3ee0d;border:1px solid #22d3ee33;font-size:13.5px}
+    .charge-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .bay{width:34px;height:34px;border-radius:9px;border:1px dashed var(--line);display:grid;place-items:center;font:11px monospace;color:var(--muted)}
+    .bay.on{border-style:solid;border-color:var(--green);color:var(--green);background:#6ee7b711}
+    .bay.queue{border-color:var(--amber);color:var(--amber);background:#fbbf2411}
+    .map{display:block;width:100%;height:auto;background:radial-gradient(400px 200px at 50% 50%,#16233b, #0c1524);border-radius:12px;border:1px solid #2b3a5577}
+    .node{fill:#162238;stroke:#47608a;stroke-width:1.5}.node.blocked{stroke:var(--red);fill:#fb718514;stroke-dasharray:4 4}
+    .node-label{fill:#c9d5ea;font:12px monospace;text-anchor:middle}
+    .edge{stroke:#2b3a55;stroke-width:2.5;fill:none}.edge.detour{stroke:var(--amber);stroke-width:3}.edge.main{stroke:var(--cyan);stroke-width:3}
+    .flow{stroke-dasharray:6 6;animation:flow 1.1s linear infinite}@keyframes flow{to{stroke-dashoffset:-24}}
+    @media (prefers-reduced-motion:reduce){.flow{animation:none}}
+    .scrub{width:100%;accent-color:var(--cyan);margin-top:10px}
+    .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+    .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+    .tracks{display:grid;gap:10px;margin-top:14px}
+    .track{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center;font-size:12.5px}
+    .rail{display:flex;height:18px;border-radius:6px;overflow:hidden;background:#0b1424;border:1px solid #2b3a5577}
+    .rail b{display:block;height:100%;flex:1;border-inline-end:1px solid #0b1424}
+    .rail b.busy{background:linear-gradient(90deg,#22d3ee,#0891b2)}.rail b.late{background:linear-gradient(90deg,#fb7185,#9f1239)}.rail b.idle{background:#1b2740}
+    .rail b.future{opacity:.45}
+    .verdict{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+    .badge{width:96px;height:96px;border-radius:22px;display:grid;place-items:center;text-align:center;font-weight:bold;font-size:15px;line-height:1.5;padding:8px;border:1px solid}
+    .badge.win{color:var(--green);border-color:#6ee7b766;background:#6ee7b70f}.badge.tie{color:var(--amber);border-color:#fbbf2455;background:#fbbf240f}
+    .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+    .kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+    .kpi span{display:block;font-size:12px;color:var(--muted)}.kpi b{font-size:20px;color:#fff}
+    table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:9px 8px;border-bottom:1px solid #2b3a5577;text-align:start}th{color:var(--muted);font-weight:normal;font-size:12.5px}
+    .ok{color:var(--green)}.late{color:var(--red)}
+    .insight{border-inline-start:3px solid var(--violet);background:#a78bfa0d;padding:14px 16px;border-radius:10px;font-size:13.5px;margin-top:14px}
+    .actions{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+    .actions li{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+    .actions .n{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#22d3ee1a;color:var(--cyan);font:12px monospace}
+    .foot{margin-top:26px;color:var(--muted);font-size:12.5px;line-height:2}
+    .skeleton{height:12px;border-radius:6px;background:linear-gradient(90deg,#1b2740,#25334f,#1b2740);background-size:200% 100%;animation:sh 1.2s linear infinite}
+    @keyframes sh{to{background-position:-200% 0}}
+    @media(max-width:900px){.hero,.grid2{grid-template-columns:1fr}.kpi-row{grid-template-columns:1fr 1fr}.verdict{grid-template-columns:1fr}.badge{width:auto;height:auto;padding:10px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">موجَک <small>MOTIVA · SHIFT LAB</small></div>
+    <a class="back" href="/">→ بازگشت به مرکز عملیات</a>
+  </header>
+
+  <div class="hero">
+    <div class="hero-card">
+      <span class="kicker">● دادهٔ ساختگی — روی ناوگان واقعی اثری ندارد</span>
+      <h1>آزمایشگاه شیفت: قبل از تصمیم، پیامدش را ببینید</h1>
+      <p class="lede">یک شیفت ساختگی را بازپخش کنید، انسداد راهروی اصلی را بررسی کنید و ببینید «صبر کنیم» یا «دور بزنیم» کدام دیرکرد کمتری دارد. اعداد با همان ماژول‌های واقعی موتور موجَک محاسبه می‌شوند: صف اولویت، تخصیص، شارژ و مسیریابی.</p>
+    </div>
+    <div class="controls" aria-label="کنترل‌های شبیه‌سازی">
+      <div><h2>کارخانه</h2><div class="seg" id="siteSeg" role="group" aria-label="انتخاب سایت"></div></div>
+      <div><h2>لحظهٔ شیفت</h2><div class="steps" id="stepList" role="group" aria-label="انتخاب لحظه"></div></div>
+      <div><h2>شارژرهای آزاد</h2><div class="stepper"><button type="button" id="baysMinus" aria-label="کم‌کردن شارژر">−</button><div class="lab"><output id="baysOut">۱</output><small>ظرفیت هم‌زمان شارژ</small></div><button type="button" id="baysPlus" aria-label="افزودن شارژر">+</button></div></div>
+    </div>
+  </div>
+
+  <p id="loadStatus" role="status">در حال بارگیری دادهٔ نمونه…</p>
+  <div class="grid2">
+    <section class="panel" aria-labelledby="fleetTitle">
+      <div class="panel-head"><h2 id="fleetTitle">فشار ناوگان</h2><span class="tag" id="siteTag">—</span></div>
+      <div class="panel-body" id="fleetBody"><div class="skeleton"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="mapTitle">
+      <div class="panel-head"><h2 id="mapTitle">راهروی اصلی و دور جایگزین</h2><span class="tag" id="blockTag">—</span></div>
+      <div class="panel-body">
+        <svg class="map" viewBox="0 0 480 200" role="img" aria-label="نقشهٔ مسیرهای نمونه"><desc id="mapDesc">نقشه شماتیک با دو مسیر از A به C</desc></svg>
+        <div class="legend"><span><i style="background:var(--cyan)"></i>مسیر اصلی</span><span><i style="background:var(--amber)"></i>دور جایگزین</span><span><i style="background:var(--red);height:9px;width:9px;border-radius:50%"></i>گره مسدود</span></div>
+        <label class="tiny muted" for="scrub">زمان پس از نقطهٔ بازپخش: <b id="scrubLabel">۰</b> دقیقه</label>
+        <input class="scrub" id="scrub" type="range" min="0" max="18" step="1" value="0">
+        <div class="tracks" id="tracks"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-bottom:22px" aria-labelledby="verdictTitle">
+    <div class="panel-head"><h2 id="verdictTitle">نتیجهٔ دو سناریو روی همان صف مأموریت</h2><span class="tag" id="assumptionTag">—</span></div>
+    <div class="panel-body" id="verdictBody"><div class="skeleton"></div></div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel" aria-labelledby="briefTitle">
+      <div class="panel-head"><h2 id="briefTitle">برش عملیاتی برای سرشیفت</h2></div>
+      <div class="panel-body"><ul class="actions" id="briefList"></ul><div class="insight" id="insight"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="modelTitle">
+      <div class="panel-head"><h2 id="modelTitle">این اعداد از کجا می‌آیند</h2></div>
+      <div class="panel-body" id="modelBody"></div>
+    </section>
+  </div>
+
+  <p class="foot">داده‌های این صفحه ساختگی‌اند و داخل دیتابیس ذخیره نمی‌شوند؛ منبع واقعی هیچ‌جا تغییر نمی‌کند. مدل زمان: هر یال مسیر ۱ دقیقه، مأموریت‌ها پشت‌سرهم روی یک ربات، بدون ترافیک موازی. هدف نشان‌دادن جهت تصمیم است، نه پیش‌بینی دقیق دقیقه.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const number = new Intl.NumberFormat('fa-IR');
+  const statusLabels = {moving:'در حرکت',waiting:'آماده',charging:'در حال شارژ',offline:'آفلاین'};
+  const priorityLabels = {urgent:'فوری',high:'بالا',normal:'عادی',low:'پایین'};
+  const scenarios = {wait:'صبر تا بازگشایی',detour:'دورزدن از راهروی جایگزین'};
+  let site = 'atlas', step = 0, bays = 1, data = null, scrub = 0, busyRequest = 0;
+
+  function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function fa(value) { return number.format(value); }
+
+  async function load() {
+    const ticket = ++busyRequest;
+    try {
+      const response = await fetch(`/api/shift-lab?site=${site}&step=${step}&bays=${bays}`, {cache:'no-store'});
+      const result = await response.json();
+      if (ticket !== busyRequest) return;
+      if (!response.ok) throw new Error(result.error || 'failed');
+      data = result;
+      $('loadStatus').textContent = data.checkpoint.detail;
+      render();
+    } catch (error) {
+      if (ticket === busyRequest) $('loadStatus').textContent = 'دریافت داده ناموفق بود؛ برای تلاش دوباره صفحه را تازه کنید.';
+    }
+  }
+
+  function renderControls() {
+    $('siteSeg').innerHTML = Object.entries(data.sites).map(([id, name]) => `<button type="button" data-site="${escapeHtml(id)}" aria-pressed="${id === site}">${escapeHtml(name)}</button>`).join('');
+    $('stepList').innerHTML = data.timeline.map((item, index) => `<button type="button" class="step" data-step="${index}" aria-pressed="${index === step}"><span class="m">${fa(item.minute).padStart(2,'۰')}′</span><span>${escapeHtml(item.title)}</span></button>`).join('');
+    $('baysOut').textContent = fa(bays);
+  }
+
+  function robotCard(robot) {
+    const battery = Math.max(0, Math.min(100, robot.battery));
+    const color = battery <= 25 ? 'var(--red)' : battery <= 50 ? 'var(--amber)' : 'var(--green)';
+    const chosen = data.dispatch.selected === robot.id;
+    const candidate = data.dispatch.candidates.find(c => c.id === robot.id) || {};
+    return `<div class="robot"><div><div class="id">${escapeHtml(robot.id)} ${chosen ? '★' : ''}</div><div class="model">${escapeHtml(robot.model)}</div></div>
+      <div><div class="bar" role="img" aria-label="باتری ${fa(Math.round(battery))} درصد"><i style="width:${battery}%;background:${color}"></i></div><div class="tiny muted">${candidate.eligible ? 'امتیاز تخصیص ' + fa(Math.round(candidate.score * 100)) + '٪' : 'حذف از تخصیص: ' + (candidate.reason === 'status_offline' ? 'آفلاین' : 'وضعیت نامناسب')}</div></div>
+      <span class="chip ${robot.status}">${statusLabels[robot.status] || robot.status} · ${fa(battery)}٪</span></div>`;
+  }
+
+  function renderFleet() {
+    const charge = data.charge;
+    const baysHtml = Array.from({length: bays}, (_, i) => `<span class="bay on">${escapeHtml(charge.admit[i] || '—')}</span>`).join('');
+    const queueHtml = charge.waiting.length ? charge.waiting.map(entry => `<span class="bay queue" title="انتظار از دقیقهٔ ${fa(Math.round(entry.requested_at / 60))}">${escapeHtml(entry.robot_id)}</span>`).join('') : '<span class="tiny muted">صف شارژ خالی است</span>';
+    $('siteTag').textContent = data.sites[data.site] + ' · ' + data.shift_start;
+    $('fleetBody').innerHTML = data.robots.map(robotCard).join('')
+      + `<div class="callout">پیشنهاد تخصیص: <b>${data.dispatch.selected ? escapeHtml(data.dispatch.selected) : 'ربات واجد شرایطی نیست'}</b>${data.dispatch.selected ? ' — با همان امتیازدهی باتری و بار کاریِ موتور واقعی.' : ''}</div>
+         <div class="tiny muted" style="margin-top:14px">شارژرها (${fa(bays)} جایگاه)</div>
+         <div class="charge-line">${baysHtml}${baysHtml ? '<span class="muted">→</span>' : ''}${queueHtml}</div>
+         <p class="tiny muted">آستانهٔ ارسال به شارژ ${fa(data.assumptions.charge_threshold_percent)}٪ و باتری بحرانی ${fa(data.assumptions.critical_battery_percent)}٪ است؛ همان مقادیر موتور عملیات.</p>`;
+  }
+
+  function renderMap() {
+    const {nodes, edges, blocked} = data.map;
+    const blockedNode = blocked[0];
+    $('blockTag').textContent = blockedNode ? `راهروی ${blockedNode} بسته · بازگشایی پس از ${fa(data.reopen_in_minutes)} دقیقه` : 'مسیرها باز';
+    const edgeLine = (a, b, cls) => `<line class="edge ${cls}" x1="${nodes[a][0]}" y1="${nodes[a][1]}" x2="${nodes[b][0]}" y2="${nodes[b][1]}"/>`;
+    const node = id => `<circle class="node ${blocked.includes(id) ? 'blocked' : ''}" cx="${nodes[id][0]}" cy="${nodes[id][1]}" r="16"/><text class="node-label" x="${nodes[id][0]}" y="${nodes[id][1] + 4}">${id}</text>`;
+    const matches = (path, a, b) => path.some((from, i) => (from === a && path[i + 1] === b) || (from === b && path[i + 1] === a));
+    const lines = edges.map(([a, b]) => edgeLine(a, b, blockedNode && matches(data.plans.detour.path, a, b)
+      ? 'detour flow' : matches(data.plans.wait.path, a, b) ? (blockedNode ? 'main' : 'main flow') : '')).join('');
+    const description = blockedNode
+      ? `گره ${blockedNode} مسدود است؛ دور جایگزین از A به D و E و F و C می‌رود.`
+      : 'مسیر اصلی از A به B و C باز است.';
+    document.querySelector('.map').innerHTML = `<desc>${description}</desc>${lines}${Object.keys(nodes).map(node).join('')}`;
+  }
+
+  const TOTAL_MINUTES = 18;
+  function rail(cells) {
+    return `<div class="rail" role="img" aria-label="خط زمانی ۱۸ دقیقه‌ای شیفت">${cells.map(cell => `<b class="${cell}"></b>`).join('')}</div>`;
+  }
+  function cellsFor(plan) {
+    const cells = Array(TOTAL_MINUTES).fill('idle');
+    let start = plan.initial_wait_minutes;
+    for (const job of plan.jobs) {
+      for (let t = start; t < Math.min(job.finish_minute, TOTAL_MINUTES); t += 1) {
+        cells[t] = t >= job.due_minute ? 'late' : 'busy';
+      }
+      start = job.finish_minute;
+    }
+    for (let t = scrub; t < TOTAL_MINUTES; t += 1) cells[t] += ' future';
+    return cells;
+  }
+  function renderTracks() {
+    $('scrub').value = scrub;
+    $('scrubLabel').textContent = fa(scrub);
+    $('tracks').innerHTML = Object.entries(data.plans).map(([id, plan]) =>
+      `<div class="track"><span>${id === 'wait' ? 'صبر' : 'دورزدن'}</span>${rail(cellsFor(plan))}</div>`).join('')
+      + '<div class="legend"><span>خاکستری: انتظار/آزاد</span><span>آبی: حمل</span><span>قرمز: حمل پس از مهلت</span></div>';
+  }
+
+  function verdict() {
+    const wait = data.plans.wait, detour = data.plans.detour;
+    if (wait.initial_wait_minutes === 0) return {choice: null, text: 'مسیر باز است؛ تفاوتی بین دو سناریو نیست.'};
+    const waitCost = wait.total_late_minutes;
+    const detourCost = detour.total_late_minutes;
+    if (waitCost < detourCost) return {choice: 'wait', text: `صبر ${fa(waitCost - detourCost)} دقیقه دیرکرد کمتری دارد.`};
+    if (detourCost < waitCost) return {choice: 'detour', text: `دورزدن ${fa(waitCost - detourCost)} دقیقه دیرکرد کمتری دارد.`};
+    return {choice: null, text: 'دو سناریو از نظر تأخیر برابرند؛ هیچ گزینه‌ای بر اساس این معیار برتری ندارد.'};
+  }
+
+  function jobTable(plan) {
+    const rows = plan.jobs.map(job => `<tr><td><bdi>${escapeHtml(job.id)}</bdi></td><td>${escapeHtml(job.cargo)}</td><td>${fa(job.due_minute)}′</td><td>${fa(job.finish_minute)}′</td><td class="${job.late_minutes ? 'late' : 'ok'}">${job.late_minutes ? '+' + fa(job.late_minutes) + ' دیر' : 'به‌موقع'}</td></tr>`).join('');
+    return `<div style="overflow-x:auto"><table><thead><tr><th>مأموریت</th><th>محموله</th><th>مهلت</th><th>پایان</th><th>نتیجه</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  function renderVerdict() {
+    const result = verdict();
+    const wait = data.plans.wait, detour = data.plans.detour;
+    const badge = result.choice ? `<div class="badge win">${result.choice === 'wait' ? 'صبر' : 'دورزدن'}<br><span class="tiny" style="color:var(--muted)">بهتر است</span></div>` : '<div class="badge tie">تفاوت<br>ندارد</div>';
+    $('assumptionTag').textContent = `هر یال ${fa(data.assumptions.minutes_per_edge)} دقیقه · ${fa(data.assumptions.parallel_missions)} مأموریت هم‌زمان`;
+    const waitPath = wait.path.join(' → '), detourPath = detour.path.join(' → ') || 'مسیری نیست';
+    $('verdictBody').innerHTML = `<div class="verdict">${badge}<div><p style="margin:0 0 6px"><b>${escapeHtml(data.checkpoint.title)}</b> — ${escapeHtml(result.text)}</p>
+      <p class="tiny muted" style="margin:0">سناریوی صبر: مسیر ${escapeHtml(waitPath)} · سناریوی دورزدن: مسیر ${escapeHtml(detourPath)}</p></div></div>
+      <div class="kpi-row">
+        <div class="kpi"><span>به‌موقع (صبر / دور)</span><b>${fa(wait.on_time)} / ${fa(detour.on_time)}</b></div>
+        <div class="kpi"><span>مجموع دیرکرد (صبر / دور)</span><b>${fa(wait.total_late_minutes)} / ${fa(detour.total_late_minutes)}</b></div>
+        <div class="kpi"><span>پایان آخرین مأموریت</span><b>${fa(wait.last_finish_minute)}′ / ${fa(detour.last_finish_minute)}′</b></div>
+      </div>
+      <div class="grid2" style="margin-top:16px;gap:18px"><div><div class="tiny muted">اگر صبر کنیم</div>${jobTable(wait)}</div><div><div class="tiny muted">اگر دور بزنیم</div>${jobTable(detour)}</div></div>`;
+  }
+
+  function renderBrief() {
+    const result = verdict();
+    const lowBattery = data.robots.filter(robot => robot.battery <= data.assumptions.charge_threshold_percent);
+    const offline = data.robots.filter(robot => robot.status === 'offline');
+    const late = data.plans.wait.jobs.filter(job => job.late_minutes).length;
+    const items = [];
+    if (offline.length) items.push(`ربات ${offline.map(r => r.id).join('، ')} بی‌گزارش است؛ تا مشخص‌شدن وضعیت، آن را در ظرفیت ناوگان حساب نکنید.`);
+    if (lowBattery.length) items.push(`${lowBattery.length} ربات زیر آستانهٔ شارژ است؛ ${data.charge.waiting.length ? data.charge.waiting.length + ' ربات در صف شارژ مانده' : 'همهٔ آن‌ها جایگاه گرفتند'} — با ${fa(bays)} شارژر آزاد.`);
+    if (result.choice) items.push(`برای این انسداد «${scenarios[result.choice]}» را انتخاب کنید: ${result.text}`);
+    if (!result.choice && late) items.push(`${late} مأموریت با صبر دیر می‌شود؛ دورزدن را دستی بررسی کنید.`);
+    if (!items.length) items.push('شیفت آرام است؛ فرصت خوبی برای شارژ پیشگیرانه و بررسی قاعدهٔ محدودیت سرعت.');
+    $('briefList').innerHTML = items.map((text, index) => `<li><span class="n">${fa(index + 1)}</span><span>${escapeHtml(text)}</span></li>`).join('');
+    const closure = data.reopen_in_minutes;
+    $('insight').textContent = closure
+      ? (result.choice === 'wait'
+          ? `نکتهٔ غیرشهودی: با بستهٔ کوتاه ${fa(closure)} دقیقه‌ای، صبر به‌صرفه‌تر از دورزدن است — مسیر جایگزین دو یال بیشتر دارد و مأموریت آخر یک دقیقه دیر می‌رسد.`
+          : `نکتهٔ غیرشهودی: با بستهٔ ${fa(closure)} دقیقه‌ای، «کمی صبر» به‌صرفه نیست. دورزدن دو یال بیشتر دارد ولی انتظارِ ${fa(closure)} دقیقه‌ای، همهٔ مأموریت‌ها را از مهلت عبور می‌دهد.`)
+      : 'مسیر باز است؛ در این لحظه هیچ‌کدام از دو سناریو تأخیر ایجاد نمی‌کند.';
+  }
+
+  function renderModel() {
+    const a = data.assumptions;
+    $('modelBody').innerHTML = `<p class="tiny muted" style="margin-top:0">مدلِ شفاف است تا بتوانید با آن مخالفت کنید:</p>
+      <ul class="tiny muted" style="padding-inline-start:18px;margin:0">
+        <li>هر یال نقشه ${fa(a.minutes_per_edge)} دقیقه؛ مسیر بن‌بست ندارد.</li>
+        <li>${fa(a.parallel_missions)} مأموریت هم‌زمان روی یک ربات؛ فاصلهٔ بین مأموریت‌ها صفر فرض شده.</li>
+        <li>مأموریت‌ها به ترتیب اولویت، مهلت و شماره اجرا می‌شوند — همان قاعدهٔ صف واقعی.</li>
+        <li>باتری زیر ${fa(a.charge_threshold_percent)}٪ به شارژ می‌رود؛ زیر ${fa(a.critical_battery_percent)}٪ بحرانی و از صف جلو می‌زند.</li>
+        <li>گرهٔ B فقط هنگام بسته‌بودن در مسیریابی حذف می‌شود، نه به‌عنوان مانع دائمی.</li>
+      </ul>
+      <p class="tiny muted">در دیتابیس هیچ چیزی نوشته نمی‌شود و فرمانی به ربات نمی‌رود.</p>`;
+  }
+
+  function render() {
+    renderControls(); renderFleet(); renderMap(); renderTracks(); renderVerdict(); renderBrief(); renderModel();
+  }
+
+  $('siteSeg').addEventListener('click', event => { const button = event.target.closest('[data-site]'); if (!button) return; site = button.dataset.site; step = 0; scrub = 0; load(); });
+  $('stepList').addEventListener('click', event => { const button = event.target.closest('[data-step]'); if (!button) return; step = Number(button.dataset.step); scrub = 0; load(); });
+  $('baysMinus').addEventListener('click', () => { bays = Math.max(0, bays - 1); load(); });
+  $('baysPlus').addEventListener('click', () => { bays = Math.min(4, bays + 1); load(); });
+  $('scrub').addEventListener('input', event => { scrub = Number(event.target.value); if (data) renderTracks(); });
+  $('scrubLabel').textContent = '۰';
+  load();
+</script>
+</body>
+</html>

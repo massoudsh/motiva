@@ -19,6 +19,7 @@ import traffic
 import vda5050
 import analytics
 import queueing
+import shift_lab
 
 from navigation import shortest_path
 from integration import decode_event, valid_signature
@@ -517,8 +518,9 @@ class Handler(BaseHTTPRequestHandler):
             self.get_charge_plan(charge_get.group(1))
             return
         self.path = path
-        if self.path == "/":
-            body = (Path(__file__).parent / "index.html").read_bytes()
+        if self.path in {"/", "/shift-lab"}:
+            page = "shift-lab.html" if self.path == "/shift-lab" else "index.html"
+            body = Path(__file__).with_name(page).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -546,6 +548,8 @@ class Handler(BaseHTTPRequestHandler):
             self.get_audit(self._query())
         elif self.path == "/api/analytics":
             self.get_analytics(self._query())
+        elif self.path == "/api/shift-lab":
+            self.get_shift_lab(parse_qs(self.query_string, keep_blank_values=True))
         else:
             self._send(404, {"error": "route_not_found"})
 
@@ -767,6 +771,22 @@ class Handler(BaseHTTPRequestHandler):
             robots = db.execute("SELECT COUNT(*) FROM robots").fetchone()[0]
         self._send(200, analytics.summarize(mission_statuses=statuses, throughput_rows=daily, busy_rows=busy,
                                             robot_count=robots, days=int(days)))
+
+    def get_shift_lab(self, query: dict[str, list[str]]) -> None:
+        """Replay one synthetic shift. Reads nothing, so it is always available."""
+        site = query.get("site", ["atlas"])[0]
+        step = query.get("step", ["0"])[0]
+        bays = query.get("bays", ["1"])[0]
+        if site not in shift_lab.SITES:
+            self._send(422, {"error": "unknown_site"})
+            return
+        if step not in {str(i) for i in range(len(shift_lab.CHECKPOINTS))}:
+            self._send(422, {"error": "invalid_step"})
+            return
+        if bays not in {"0", "1", "2", "3", "4"}:
+            self._send(422, {"error": "invalid_bays"})
+            return
+        self._send(200, shift_lab.snapshot(site, int(step), int(bays)))
 
     def get_alerts(self) -> None:
         now = time.time()

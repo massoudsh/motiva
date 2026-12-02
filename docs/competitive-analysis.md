@@ -47,6 +47,20 @@ Supporting additions these features needed:
 - Mission progress: 25% on assignment, 100% on completion. The dashboard mission table gained priority and progress columns and a confirm-gated "تکمیل" action.
 - Dashboard panels: priority queue, operations analytics with a period selector and daily bar chart, and the audit table.
 
+## Shift Lab — five international patterns turned into a mock shift
+
+Open `/shift-lab` from the operations dashboard. These five patterns were selected for an operator rehearsal, not ranked by vendor market share. Vendor links describe inspiration, not evidence that vendors implement Motiva's specific workflows.
+
+| International rival | Pattern | Motiva implementation |
+|---|---|---|
+| [InOrbit Time Capsule](https://www.inorbit.ai/blog/time-capsule-gives-you-time-travel-powers) | Incident replay | Jump between shift start, blockage, and recovery, then scrub through the projected mission runs. |
+| [OTTO Fleet Manager](https://ottomotors.com/blog/fleet-manager-capabilities-for-amr-scaling) | Traffic coordination | Compare waiting for the main corridor to reopen against taking a detour on the same map. |
+| [MiR Charge and MiR Fleet](https://mobile-industrial-robots.com/products/applications/mir-charge-48v) | Automatic charging | Change available bays from zero to four and inspect admission versus the waiting queue. |
+| [LocusONE analytics](https://locusrobotics.com/locusone/ai-business-intelligence/warehouse-monitoring-dashboard-and-reporting) | Operational KPIs | Compare on-time jobs, summed lateness and final completion, then inspect each job's deadline. |
+| [SYNAOS interoperability](https://www.synaos.com/en/blog/synaos-and-otto-by-rockwell-automation-partner-to-accelerate-interoperable-mobile-robotics) | Mixed-fleet orchestration | Switch between two fictional sites, inspect fictional robot models side by side, and see an explainable dispatch ranking. No connector is added. |
+
+At the blockage checkpoint in Atlas (Tehran), all three jobs are late if the operator waits eight minutes, versus none with the detour. In Sepehr (Shiraz), waiting two minutes gets all three jobs done on time, versus two with the detour. The verdict minimizes total lateness. Snapshots are deterministic and separate from live data; each models a fresh queue processed serially at one minute per edge, without return travel or parallel traffic. Changing charger capacity does not change the route forecast.
+
 ## Honest limitations
 
 - Zone speed limits are stored and audited but not enforced; only `restricted` changes routing today, and the API response says so.
