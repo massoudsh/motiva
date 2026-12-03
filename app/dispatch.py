@@ -43,6 +43,21 @@ def _distance(left: Any, right: Any) -> float | None:
     return ((coordinates[0] - coordinates[2]) ** 2 + (coordinates[1] - coordinates[3]) ** 2) ** 0.5
 
 
+def exclusion_reason(robot: dict[str, Any], min_battery: int = MIN_DISPATCH_BATTERY) -> str | None:
+    status, battery = robot.get('status'), robot.get('battery')
+    if status in INELIGIBLE_STATUSES:
+        return f'status_{status}'
+    if type(battery) is not int:
+        return 'battery_unknown'
+    if battery < min_battery:
+        return 'battery_below_threshold'
+    if robot.get('e_stop', 'NONE') != 'NONE' or robot.get('field_violation'):
+        return 'safety_interlock'
+    if robot.get('exclusive') and robot.get('active_missions'):
+        return 'busy'
+    return None
+
+
 def rank_robots(
     robots: list[dict[str, Any]],
     *,
@@ -58,16 +73,9 @@ def rank_robots(
     candidates: list[dict[str, Any]] = []
     for robot in robots:
         candidate = {"id": robot.get("id"), "eligible": False, "score": None, "reason": None, "components": {}}
-        status = robot.get("status")
         battery = robot.get("battery")
-
-        if status in INELIGIBLE_STATUSES:
-            candidate["reason"] = f"status_{status}"
-        elif not isinstance(battery, int) or isinstance(battery, bool):
-            candidate["reason"] = "battery_unknown"
-        elif battery < min_battery:
-            candidate["reason"] = "battery_below_threshold"
-        else:
+        candidate['reason'] = exclusion_reason(robot, min_battery)
+        if candidate['reason'] is None:
             components: dict[str, dict[str, float]] = {
                 "battery": {"value": _clamp(battery / 100), "weight": WEIGHTS["battery"]},
                 "workload": {

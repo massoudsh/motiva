@@ -17,8 +17,12 @@ import charging
 import dispatch
 import traffic
 import vda5050
+import vda_sim
+from uuid import uuid4
 import analytics
 import queueing
+import pilot
+from zoneinfo import ZoneInfoNotFoundError
 
 from navigation import shortest_path
 from integration import decode_event, valid_signature
@@ -30,6 +34,7 @@ HEARTBEAT_TIMEOUT_SECONDS = float(os.environ.get("MOTIVA_HEARTBEAT_TIMEOUT_SECON
 MAP_EXTENT_METRES = float(os.environ.get("MOTIVA_MAP_EXTENT_METRES", "100"))
 UNASSIGNED_ROBOT = "تخصیص خودکار"
 MISSION_COLUMNS = "id, origin, destination, robot, status, started_at"
+SIM_ROBOTS = frozenset(filter(None, os.environ.get("MOTIVA_VDA_SIM_ROBOTS", "").split(",")))
 ROBOT_STATUSES = {"moving", "waiting", "charging", "offline"}
 SEED_MISSIONS = (
     (2048, "انبار مواد اولیه", "خط تولید A", "R-07", "done", "10:24"),
@@ -42,7 +47,8 @@ SEED_ROBOTS = (
     ("R-04", "waiting", 64, 57, 59),
     ("R-12", "charging", 91, 28, 76),
 )
-MISSION_PATH = re.compile(r"^/api/missions/(\d+)/(assign|cancel|complete)$")
+MISSION_PATH = re.compile(r"^/api/missions/(\d+)/(assign|cancel|complete|resolve)$")
+TIMELINE_PATH = re.compile(r"^/api/missions/(\d+)/timeline$")
 DISPATCH_PATH = re.compile(r"^/api/missions/(\d+)/dispatch$")
 ROBOT_CHARGE_PATH = re.compile(r"^/api/robots/([^/]+)/charge$")
 
@@ -141,6 +147,7 @@ def initialize_db() -> None:
         db.execute("""CREATE TABLE IF NOT EXISTS charger_queue (
             robot_id TEXT PRIMARY KEY, battery INTEGER NOT NULL,
             requested_at REAL NOT NULL, critical INTEGER NOT NULL DEFAULT 0)""")
+        pilot.initialize(db)
         if not db.execute("SELECT 1 FROM missions LIMIT 1").fetchone():
             db.executemany("INSERT INTO missions VALUES (?, ?, ?, ?, ?, ?)", SEED_MISSIONS)
         db.execute("INSERT OR IGNORE INTO mission_details(mission_id) SELECT id FROM missions")
@@ -162,12 +169,19 @@ def audit(db: sqlite3.Connection, actor: Any, action: str, subject: str, detail:
 def mission_payload(row: sqlite3.Row) -> dict[str, Any]:
     with connection() as db:
         detail = db.execute("SELECT cargo, priority, deadline, source, progress FROM mission_details WHERE mission_id = ?", (row["id"],)).fetchone()
+        managed = db.execute("SELECT 1 FROM vda_orders WHERE mission_id = ?", (row["id"],)).fetchone() is not None
+        attempt = db.execute("SELECT review_at, finished_at, outcome FROM mission_attempts WHERE mission_id = ? ORDER BY id DESC LIMIT 1", (row["id"],)).fetchone()
+    status = row["status"]
+    if attempt and attempt["review_at"] is not None and attempt["finished_at"] is None:
+        status = "needs_review"
+    elif attempt and attempt["outcome"] == "failed":
+        status = "failed"
     return {
         "id": f"M-{row['id']}",
         "origin": row["origin"],
         "destination": row["destination"],
         "robot": row["robot"],
-        "status": row["status"],
+        "status": status,
         "started_at": row["started_at"],
         "assigned": row["robot"] != UNASSIGNED_ROBOT,
         "cargo": detail["cargo"] if detail else "",
@@ -175,6 +189,7 @@ def mission_payload(row: sqlite3.Row) -> dict[str, Any]:
         "deadline": detail["deadline"] if detail else None,
         "source": detail["source"] if detail else "manual",
         "progress": detail["progress"] if detail else 0,
+        "simulator_managed": managed,
     }
 
 
@@ -222,6 +237,9 @@ def dispatch_candidates(db: sqlite3.Connection, now: float | None = None) -> lis
             "battery": robot["battery"],
             "position": robot["position"],
             "active_missions": workloads.get(robot["id"], 0),
+            "exclusive": True,
+            "e_stop": robot["e_stop"],
+            "field_violation": robot["field_violation"],
         })
     return candidates
 
@@ -310,8 +328,9 @@ def effective_speed_limit(limits: dict[str, int]) -> int | None:
 def route_between(db: sqlite3.Connection, start: str, goal: str, *, robot_id: str | None = None, now: float | None = None) -> dict[str, Any]:
     edges = db.execute("SELECT source, target FROM map_edges").fetchall()
     blocked = [row[0] for row in db.execute("SELECT node_id FROM map_obstacles WHERE active = 1")]
-    return traffic.plan_route(
-        ((row["source"], row["target"]) for row in edges),
+    links = [(row["source"], row["target"]) for row in edges]
+    result = traffic.plan_route(
+        links,
         start,
         goal,
         blocked=blocked,
@@ -319,6 +338,11 @@ def route_between(db: sqlite3.Connection, start: str, goal: str, *, robot_id: st
         robot_id=robot_id,
         now=time.time() if now is None else now,
     )
+    if not result['path']:
+        baseline = shortest_path(links, start, goal, blocked if result['status'] == 'blocked_by_traffic' else ()) or []
+        obstacles = set(result['blocked_nodes'] if result['status'] == 'blocked_by_traffic' else blocked)
+        result['blocking_nodes'] = [node for node in baseline if node in obstacles]
+    return result
 
 
 def lease_mission_route(
@@ -338,7 +362,7 @@ def lease_mission_route(
     result = route_between(db, origin.strip(), destination.strip(), robot_id=robot_id, now=now)
     limits = path_speed_limits(db, result["path"]) if result["path"] else {}
     if not result["path"]:
-        return {"status": result["status"], "reason": "no_route_for_mission", "leased_nodes": [], "traffic_applied": result["traffic_applied"]}
+        return {"status": result["status"], "reason": "no_route_for_mission", "leased_nodes": [], "traffic_applied": result["traffic_applied"], "blockers": result.get("blocking_nodes", [])}
 
     leases = traffic.lease_path(result["path"], robot_id=robot_id, mission_id=mission_id, now=now)
     conflicts = claim_reservations(db, leases, now)
@@ -352,6 +376,7 @@ def lease_mission_route(
     return {
         "status": result["status"],
         "leased_nodes": [lease["node_id"] for lease in leases],
+        "path": result["path"],
         "traffic_applied": result["traffic_applied"],
         "speed_limits": limits,
         "effective_speed_limit": effective_speed_limit(limits),
@@ -474,7 +499,22 @@ def response_payload() -> dict[str, Any]:
     }
 
 
+def review_disconnected(db, now):
+    pending = db.execute("""SELECT a.id, a.mission_id, a.robot_id FROM mission_attempts a
+        LEFT JOIN robots r ON r.id = a.robot_id WHERE a.finished_at IS NULL AND a.review_at IS NULL
+        AND (r.heartbeat_at IS NULL OR r.heartbeat_at < ? OR r.status = 'offline')""",
+        (now - HEARTBEAT_TIMEOUT_SECONDS,)).fetchall()
+    for row in pending:
+        db.execute("UPDATE mission_attempts SET review_at = ?, review_sample = ? WHERE id = ?", (now, pilot.sample_watermark(db), row["id"]))
+        audit(db, "system", "mission.needs_review", f"M-{row['mission_id']}", f"robot={row['robot_id']};reason=connection_lost")
+
+
 class Handler(BaseHTTPRequestHandler):
+    def _review_disconnected(self):
+        with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            review_disconnected(db, time.time())
+
     def _send(self, status: int, payload: dict[str, Any]) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -508,6 +548,35 @@ class Handler(BaseHTTPRequestHandler):
         # do_GET strips the query string below, so keep it for ?days=/?limit=.
         self.query_string = urlsplit(self.path).query
         path = self.path.split("?", 1)[0]
+        if path.startswith('/api/') and path != '/api/health':
+            self._review_disconnected()
+        timeline_get = TIMELINE_PATH.match(path)
+        if timeline_get:
+            with connection() as db:
+                mission_id = int(timeline_get.group(1))
+                row = db.execute("SELECT * FROM missions WHERE id = ?", (mission_id,)).fetchone()
+                if row is None:
+                    self._send(404, {"error": "mission_not_found"})
+                    return
+                result = pilot.timeline(db, mission_id)
+                attempt = result['attempts'][-1] if result['attempts'] else None
+                robot = db.execute("SELECT * FROM robots WHERE id = ?", (attempt['robot_id'],)).fetchone() if attempt else None
+            self._send(200, {"mission": mission_payload(row), **result, "robot": robot_payload(robot) if robot else None})
+            return
+        if path == '/api/analytics/shifts':
+            query = self._query()
+            timezone = query.get('timezone', ['Asia/Tehran'])[0]
+            try:
+                days = int(query.get('days', ['7'])[0])
+                if not 1 <= days <= 30:
+                    raise ValueError
+                with connection() as db:
+                    shifts = pilot.summarize(db, time.time() - days * 86400, timezone)
+            except (ValueError, ZoneInfoNotFoundError):
+                self._send(422, {"error": "invalid_shift_query"})
+                return
+            self._send(200, {"timezone": timezone, "shift_hours": 8, "days": days, "shifts": shifts})
+            return
         dispatch_get = DISPATCH_PATH.match(path)
         if dispatch_get:
             self.dispatch_mission(int(dispatch_get.group(1)))
@@ -555,6 +624,12 @@ class Handler(BaseHTTPRequestHandler):
         if payload is None:
             self._send(400, {"error": "invalid_json"})
             return
+        if path in {"/api/simulator/vda/poll", "/api/simulator/vda/message"}:
+            self.simulator_vda(path.endswith("/poll"), payload)
+            return
+        if path in {"/api/integrations/wms/poll", "/api/integrations/wms/ack"}:
+            self.wms_delivery(path.endswith('/ack'), payload)
+            return
         if path == "/api/integrations/events":
             self.receive_integration_event(payload)
             return
@@ -596,10 +671,100 @@ class Handler(BaseHTTPRequestHandler):
                 self.assign_mission(mission_id, payload)
             elif command == "cancel":
                 self.cancel_mission(mission_id, payload)
+            elif command == "resolve":
+                self.resolve_mission(mission_id, payload)
             else:
                 self.complete_mission(mission_id, payload)
         else:
             self._send(404, {"error": "route_not_found"})
+
+    def simulator_vda(self, poll, payload):
+        robot_id = payload.get('robot') if isinstance(payload, dict) else None
+        if (HOST != '127.0.0.1' or self.client_address[0] != '127.0.0.1'
+                or self.headers.get('Origin') or not isinstance(robot_id, str) or robot_id not in SIM_ROBOTS):
+            self._send(404, {"error": "simulator_not_enabled"})
+            return
+        now = time.time()
+        if poll:
+            with connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                review_disconnected(db, now)
+                order = db.execute("""SELECT o.order_id, o.path FROM vda_orders o JOIN mission_attempts a
+                    ON a.mission_id = o.mission_id WHERE o.robot_id = ? AND NOT o.accepted
+                    AND a.finished_at IS NULL AND a.review_at IS NULL""", (robot_id,)).fetchone()
+            self._send(200, {"order": vda_sim.order_fields(order['order_id'], json.loads(order['path'])) if order else None})
+            return
+        stream, body = payload.get('stream'), payload.get('message')
+        if stream not in ('state', 'connection') or not vda_sim.valid(robot_id, body):
+            self._send(422, {"error": "invalid_simulator_message"})
+            return
+        value = vda5050.state_to_telemetry(body, MAP_EXTENT_METRES) if stream == 'state' else vda5050.connection_is_online(body)
+        if value is None:
+            self._send(422, {"error": "invalid_simulator_payload"})
+            return
+        if stream == 'state':
+            safety = body.get('safetyState')
+            if (not isinstance(safety, dict) or safety.get('eStop') not in ('NONE', 'MANUAL', 'REMOTE')
+                    or type(safety.get('fieldViolation')) is not bool):
+                self._send(422, {"error": "invalid_simulator_safety_state"})
+                return
+            if (value['status'] != 'charging' and body.get('driving') is False and body.get('paused') is False
+                    and body.get('nodeStates') == [] and body.get('edgeStates') == [] and body.get('actionStates') == []):
+                value['status'] = 'waiting'
+        with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            robot = db.execute("SELECT 1 FROM robots WHERE id = ?", (robot_id,)).fetchone()
+            if not robot:
+                self._send(404, {"error": "robot_not_found"})
+                return
+            stamp, header = body['timestamp'], body['headerId']
+            accepted = db.execute("""INSERT INTO vda_messages VALUES (?, ?, ?, ?)
+                ON CONFLICT(robot_id, stream) DO UPDATE SET timestamp = excluded.timestamp, header_id = excluded.header_id
+                WHERE (excluded.timestamp, excluded.header_id) > (vda_messages.timestamp, vda_messages.header_id)""",
+                (robot_id, stream, stamp, header)).rowcount
+            if not accepted:
+                self._send(200, {"duplicate": True})
+                return
+            review_disconnected(db, now)
+            if stream == 'connection':
+                if not value:
+                    db.execute("UPDATE robots SET heartbeat_at = NULL WHERE id = ?", (robot_id,))
+                    review_disconnected(db, now)
+            else:
+                x, y = value['position']['x'], value['position']['y']
+                db.execute("""UPDATE robots SET status = ?, battery = ?, x = ?, y = ?, order_id = ?,
+                    e_stop = ?, field_violation = ?, updated_at = CURRENT_TIMESTAMP, heartbeat_at = ? WHERE id = ?""",
+                    (value['status'], value['battery'], x, y, value['order_id'], value['e_stop'], value['field_violation'], now, robot_id))
+                db.execute("INSERT INTO telemetry_history(robot_id, status, battery, x, y) VALUES (?, ?, ?, ?, ?)",
+                           (robot_id, value['status'], value['battery'], x, y))
+                self._reconcile_sim_order(db, robot_id, body, value, now)
+        self._send(200, {"accepted": True})
+
+    @staticmethod
+    def _reconcile_sim_order(db, robot_id, body, value, now):
+        if type(body.get('orderUpdateId')) is not int or body['orderUpdateId'] != 0:
+            return
+        order = db.execute("""SELECT o.*, a.review_at FROM vda_orders o JOIN mission_attempts a
+            ON a.mission_id = o.mission_id WHERE o.robot_id = ? AND o.order_id = ? AND a.finished_at IS NULL""",
+            (robot_id, value['order_id'])).fetchone()
+        if not order:
+            return
+        mission_id = order['mission_id']
+        if not order['accepted']:
+            audit(db, 'simulator', 'mission.order_received', f'M-{mission_id}', order['order_id'])
+        db.execute("UPDATE vda_orders SET accepted = 1, started = MAX(started, ?) WHERE mission_id = ?", (int(body.get('driving') is True), mission_id))
+        path = json.loads(order['path'])
+        if (order['review_at'] is not None or not order['started'] or value['status'] != 'waiting'
+                or value['e_stop'] != 'NONE' or value['field_violation'] or not value['position_initialized']
+                or body.get('lastNodeId') != path[-1] or body.get('lastNodeSequenceId') != 2 * (len(path) - 1)
+                or body.get('nodeStates') != [] or body.get('edgeStates') != [] or body.get('errors') != []
+                or body.get('actionStates') != [] or body.get('driving') is not False):
+            return
+        db.execute("UPDATE missions SET status = 'done' WHERE id = ?", (mission_id,))
+        db.execute("UPDATE mission_details SET progress = 100 WHERE mission_id = ?", (mission_id,))
+        pilot.finish(db, mission_id, 'completed', now)
+        release_reservations(db, mission_id=mission_id)
+        audit(db, 'simulator', 'mission.complete', f'M-{mission_id}', f'order={order["order_id"]}')
 
     def receive_vda5050(self, payload: Any) -> None:
         """Inbound half of the VDA 5050 bridge.
@@ -617,6 +782,9 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(agv_id, str) or not agv_id.strip():
             self._send(422, {"error": "agv_id_is_required"})
             return
+        if agv_id.strip() in SIM_ROBOTS:
+            self._send(409, {"error": "simulator_robot_requires_lab_endpoint"})
+            return
         if message_type not in {"state", "connection"}:
             self._send(422, {"error": "unsupported_message_type"})
             return
@@ -627,6 +795,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(422, {"error": "invalid_connection_message"})
                 return
             with connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                review_disconnected(db, time.time())
                 exists = db.execute("SELECT 1 FROM robots WHERE id = ?", (agv_id.strip(),)).fetchone()
                 if not exists:
                     self._send(404, {"error": "robot_not_found"})
@@ -637,6 +807,7 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute("UPDATE robots SET heartbeat_at = ? WHERE id = ?", (time.time(), agv_id.strip()))
                 else:
                     db.execute("UPDATE robots SET heartbeat_at = NULL WHERE id = ?", (agv_id.strip(),))
+                    review_disconnected(db, time.time())
             self._send(200, {"accepted": True, "agv_id": agv_id.strip(), "online": online})
             return
 
@@ -645,6 +816,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(422, {"error": "invalid_state_message"})
             return
         with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            review_disconnected(db, time.time())
             exists = db.execute("SELECT 1 FROM robots WHERE id = ?", (agv_id.strip(),)).fetchone()
             if not exists:
                 self._send(404, {"error": "robot_not_found"})
@@ -667,26 +840,77 @@ class Handler(BaseHTTPRequestHandler):
                 release_charger(db, robot_id=agv_id.strip())
         self._send(200, {"accepted": True, "agv_id": agv_id.strip(), "telemetry": telemetry})
 
-    def receive_integration_event(self, payload: Any) -> None:
+    def _signed_wms(self):
         secret = os.environ.get("MOTIVA_WEBHOOK_SECRET")
         if not secret:
             self._send(503, {"error": "webhook_not_configured"})
-            return
-        if not valid_signature(self.raw_body, self.headers.get("X-Motiva-Signature"), secret) or decode_event(self.raw_body) is None:
+            return False
+        if not valid_signature(self.raw_body, self.headers.get("X-Motiva-Signature"), secret):
             self._send(401, {"error": "invalid_webhook"})
+            return False
+        return True
+
+    def receive_integration_event(self, payload: Any) -> None:
+        if not self._signed_wms():
             return
         event = decode_event(self.raw_body)
+        if event is None:
+            self._send(401, {"error": "invalid_webhook"})
+            return
+        external_id = None
+        if event["type"] == "transport_request.created":
+            data = event["data"]
+            fields = [data.get("request_id", event["id"]), data.get("origin"), data.get("destination")]
+            if any(not isinstance(value, str) or not 1 <= len(value.strip()) <= 255 for value in fields):
+                self._send(422, {"error": "transport_request_is_incomplete"})
+                return
+            external_id, origin, destination = (value.strip() for value in fields)
+        mission_id = None
         with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
             inserted = db.execute("INSERT OR IGNORE INTO integration_events(event_id, event_type) VALUES (?, ?)", (event["id"], event["type"])).rowcount
-            if inserted and event["type"] == "transport_request.created":
-                data = event["data"]
-                if not isinstance(data.get("origin"), str) or not isinstance(data.get("destination"), str) or not data["origin"].strip() or not data["destination"].strip():
-                    self._send(422, {"error": "transport_request_is_incomplete"})
+            if external_id is not None:
+                receipt = db.execute("SELECT external_id FROM wms_receipts WHERE event_id = ?", (event['id'],)).fetchone()
+                if receipt and receipt['external_id'] != external_id:
+                    db.rollback()
+                    self._send(409, {"error": "wms_event_conflict"})
                     return
-                next_id = db.execute("SELECT COALESCE(MAX(id), 2048) + 1 FROM missions").fetchone()[0]
-                db.execute("INSERT INTO missions VALUES (?, ?, ?, ?, ?, ?)", (next_id, data["origin"].strip(), data["destination"].strip(), UNASSIGNED_ROBOT, "waiting", "اکنون"))
-                db.execute("INSERT INTO mission_details(mission_id, source) VALUES (?, 'wms')", (next_id,))
-        self._send(200, {"accepted": True, "duplicate": not bool(inserted)})
+                request = db.execute("SELECT * FROM wms_requests WHERE external_id = ?", (external_id,)).fetchone()
+                if request is not None and (request['origin'], request['destination']) != (origin, destination):
+                    db.rollback()
+                    self._send(409, {"error": "wms_request_conflict"})
+                    return
+                if request is not None:
+                    mission_id = request['mission_id']
+                elif inserted:
+                    mission_id = db.execute("SELECT COALESCE(MAX(id), 2048) + 1 FROM missions").fetchone()[0]
+                    db.execute("INSERT INTO missions VALUES (?, ?, ?, ?, ?, ?)", (mission_id, origin, destination, UNASSIGNED_ROBOT, "waiting", "اکنون"))
+                    db.execute("INSERT INTO mission_details(mission_id, source) VALUES (?, 'wms')", (mission_id,))
+                    db.execute("INSERT INTO wms_requests VALUES (?, ?, ?, ?)", (external_id, mission_id, origin, destination))
+                    audit(db, "wms", "mission.create", f"M-{mission_id}", "source=wms")
+                if inserted and mission_id is not None:
+                    db.execute("INSERT INTO wms_receipts VALUES (?, ?)", (event['id'], external_id))
+        self._send(200, {"accepted": True, "duplicate": not bool(inserted) or (external_id is not None and request is not None),
+                         **({"mission_id": f"M-{mission_id}"} if mission_id is not None else {})})
+
+    def wms_delivery(self, ack, payload):
+        if not self._signed_wms():
+            return
+        if not isinstance(payload, dict) or payload.get('operation') != ('ack' if ack else 'poll'):
+            self._send(422, {"error": "invalid_wms_operation"})
+            return
+        if ack:
+            event_id = payload.get('event_id')
+            if type(event_id) is not int or not 0 < event_id < 2**63:
+                self._send(422, {"error": "invalid_wms_event_id"})
+                return
+            with connection() as db:
+                found = db.execute("UPDATE wms_outbox SET acknowledged_at = COALESCE(acknowledged_at, ?) WHERE id = ?", (time.time(), event_id)).rowcount
+            self._send(200 if found else 404, {"acknowledged": bool(found)})
+        else:
+            with connection() as db:
+                rows = db.execute("SELECT id, external_id, mission_id, outcome, recorded_at FROM wms_outbox WHERE acknowledged_at IS NULL ORDER BY id LIMIT 100").fetchall()
+            self._send(200, {"events": [dict(row) for row in rows]})
 
     def get_queue(self) -> None:
         """Waiting missions in dispatch order, so "next" means the same thing everywhere."""
@@ -703,9 +927,17 @@ class Handler(BaseHTTPRequestHandler):
             if mission is None:
                 self._send(404, {"error": "mission_not_found"})
                 return
+            review_disconnected(db, time.time())
+            if db.execute("SELECT 1 FROM mission_attempts WHERE mission_id = ? AND review_at IS NOT NULL AND finished_at IS NULL", (mission_id,)).fetchone():
+                self._send(409, {"error": "mission_needs_review"})
+                return
+            if db.execute("SELECT 1 FROM vda_orders WHERE mission_id = ?", (mission_id,)).fetchone():
+                self._send(409, {"error": "simulator_order_requires_robot_state"})
+                return
             if mission["status"] != "running":
                 self._send(409, {"error": "only_running_missions_can_complete"})
                 return
+            pilot.finish(db, mission_id, "completed", time.time())
             db.execute("UPDATE missions SET status = 'done' WHERE id = ?", (mission_id,))
             db.execute("UPDATE mission_details SET progress = 100 WHERE mission_id = ?", (mission_id,))
             robot_id = mission["robot"]
@@ -717,6 +949,39 @@ class Handler(BaseHTTPRequestHandler):
             audit(db, body.get("actor"), "mission.complete", f"M-{mission_id}", f"robot={robot_id};released_nodes={released}")
             row = db.execute("SELECT * FROM missions WHERE id = ?", (mission_id,)).fetchone()
         self._send(200, {"mission": mission_payload(row), "released_nodes": released})
+
+    def resolve_mission(self, mission_id, payload):
+        body = payload if isinstance(payload, dict) else {}
+        outcome, note = body.get('outcome'), body.get('note')
+        if outcome not in ('completed', 'failed', 'retry') or not isinstance(note, str) or not 1 <= len(note.strip()) <= 500:
+            self._send(422, {"error": "invalid_resolution"})
+            return
+        now = time.time()
+        with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            review_disconnected(db, now)
+            attempt = db.execute("SELECT * FROM mission_attempts WHERE mission_id = ? AND finished_at IS NULL AND review_at IS NOT NULL", (mission_id,)).fetchone()
+            if attempt is None:
+                self._send(409, {"error": "mission_not_in_review"})
+                return
+            robot = db.execute("SELECT * FROM robots WHERE id = ?", (attempt['robot_id'],)).fetchone()
+            sample = db.execute("SELECT MAX(id) FROM telemetry_history WHERE robot_id = ?", (attempt['robot_id'],)).fetchone()[0]
+            if (not robot or robot_payload(robot, now)['status'] != 'waiting'
+                    or robot['e_stop'] != 'NONE' or robot['field_violation']
+                    or sample is None or sample <= (attempt['review_sample'] or 0)):
+                self._send(409, {"error": "fresh_idle_robot_state_required"})
+                return
+            if db.execute("SELECT 1 FROM vda_orders WHERE mission_id = ?", (mission_id,)).fetchone() and outcome == 'retry':
+                self._send(409, {"error": "managed_order_retry_not_supported"})
+                return
+            status = {'completed': 'done', 'failed': 'cancelled', 'retry': 'waiting'}[outcome]
+            db.execute("UPDATE missions SET status = ?, robot = ? WHERE id = ?", (status, UNASSIGNED_ROBOT if outcome == 'retry' else attempt['robot_id'], mission_id))
+            db.execute("UPDATE mission_details SET progress = ? WHERE mission_id = ?", (100 if outcome == 'completed' else 0, mission_id))
+            pilot.finish(db, mission_id, outcome, now)
+            release_reservations(db, mission_id=mission_id)
+            audit(db, body.get('actor'), 'mission.resolve', f'M-{mission_id}', f'{outcome}: {note.strip()}')
+            row = db.execute("SELECT * FROM missions WHERE id = ?", (mission_id,)).fetchone()
+        self._send(200, {"mission": mission_payload(row)})
 
     def set_zone_rule(self, payload: Any) -> None:
         body = payload if isinstance(payload, dict) else {}
@@ -969,7 +1234,9 @@ class Handler(BaseHTTPRequestHandler):
             if mission is None:
                 self._send(404, {"error": "mission_not_found"})
                 return
-            if mission["status"] not in {"waiting", "cancelled"}:
+            if (mission["status"] not in {"waiting", "cancelled"}
+                    or (mission["status"] == "cancelled" and db.execute("SELECT 1 FROM wms_requests WHERE mission_id = ?", (mission_id,)).fetchone())
+                    or db.execute("SELECT 1 FROM mission_attempts WHERE mission_id = ? AND outcome = 'failed'", (mission_id,)).fetchone()):
                 self._send(409, {"error": "mission_not_assignable"})
                 return
             dispatch_result = None
@@ -983,23 +1250,38 @@ class Handler(BaseHTTPRequestHandler):
             if robot is None:
                 self._send(422, {"error": "robot_not_found"})
                 return
-            robot_state = robot_payload(robot)
-            if robot_state["status"] == "offline":
-                self._send(409, {"error": "robot_offline"})
+            candidate = next(item for item in dispatch_candidates(db) if item['id'] == robot['id'])
+            reason = dispatch.exclusion_reason(candidate)
+            if reason:
+                error = {'status_offline': 'robot_offline', 'status_charging': 'robot_charging',
+                         'battery_below_threshold': 'robot_battery_too_low'}.get(reason, f'robot_{reason}')
+                self._send(409, {"error": error, **({"battery": candidate['battery'], "threshold": charging.CHARGE_THRESHOLD} if reason == 'battery_below_threshold' else {})})
                 return
-            # Auto-dispatch already excludes robots at or below this charge, but a
-            # manual pick could otherwise send a nearly-empty robot on a job and
-            # defer the charge it needs. Both paths must enforce the same rule.
-            battery = robot_state["battery"]
-            if isinstance(battery, int) and not isinstance(battery, bool) and battery <= charging.CHARGE_THRESHOLD:
-                self._send(409, {"error": "robot_battery_too_low", "battery": battery, "threshold": charging.CHARGE_THRESHOLD})
+            now = time.time()
+            traffic_result = lease_mission_route(db, mission_id, robot['id'], mission['origin'], mission['destination'], now)
+            route = traffic_result or {}
+            if route.get('status') in {'blocked_by_traffic', 'no_route', 'lease_conflict'}:
+                nodes = route.get('blockers', []) or [c['node_id'] for c in route.get('conflicts', [])]
+                db.execute("INSERT INTO route_blocks(mission_id, at, zones) VALUES (?, ?, ?)", (mission_id, now, json.dumps(nodes)))
+                audit(db, 'system', 'mission.route_blocked', f'M-{mission_id}', json.dumps({'status': route['status'], 'nodes': nodes}))
+                db.commit()
+                self._send(409, {"error": route['status'], "traffic": route})
                 return
+            if robot['id'] in SIM_ROBOTS:
+                path = route.get('path', [])
+                if HOST != '127.0.0.1' or len(path) < 2:
+                    db.rollback()
+                    self._send(409, {"error": "simulator_requires_mapped_route"})
+                    return
+                db.execute("INSERT INTO vda_orders(mission_id, robot_id, order_id, path) VALUES (?, ?, ?, ?)",
+                           (mission_id, robot['id'], f'M-{mission_id}-{uuid4().hex}', json.dumps(path)))
+            db.execute("INSERT INTO mission_attempts(mission_id, robot_id, assigned_at, first_sample, route_status, zones) VALUES (?, ?, ?, ?, ?, ?)",
+                       (mission_id, robot['id'], now, pilot.sample_watermark(db), route.get('status'), json.dumps(route.get('path', []))))
             db.execute("UPDATE missions SET robot = ?, status = 'running', started_at = 'اکنون' WHERE id = ?", (robot["id"], mission_id))
             db.execute("INSERT OR IGNORE INTO mission_details(mission_id) VALUES (?)", (mission_id,))
             db.execute("UPDATE mission_details SET progress = 25 WHERE mission_id = ?", (mission_id,))
             audit(db, body.get("actor"), "mission.assign", f"M-{mission_id}", f"robot={robot['id']};auto={auto}")
             row = db.execute("SELECT * FROM missions WHERE id = ?", (mission_id,)).fetchone()
-            traffic_result = lease_mission_route(db, mission_id, robot["id"], mission["origin"], mission["destination"], time.time())
         response: dict[str, Any] = {"mission": mission_payload(row)}
         if dispatch_result is not None:
             response["dispatch"] = dispatch_result
@@ -1039,6 +1321,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(409, {"error": "only_waiting_missions_can_be_cancelled"})
                 return
             db.execute("UPDATE missions SET status = 'cancelled' WHERE id = ?", (mission_id,))
+            pilot.notify_wms(db, mission_id, "cancelled", time.time())
             released = release_reservations(db, mission_id=mission_id)
             audit(db, (payload or {}).get("actor") if isinstance(payload, dict) else None, "mission.cancel", f"M-{mission_id}", f"released_nodes={released}")
             row = db.execute("SELECT * FROM missions WHERE id = ?", (mission_id,)).fetchone()
@@ -1118,6 +1401,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _try_start_charge(self, db: sqlite3.Connection, robot: sqlite3.Row, requested: str | None, now: float) -> dict[str, Any]:
         plan = charge_plan(robot, now)
+        if robot["id"] in SIM_ROBOTS:
+            return {"status": 409, "body": {"error": "simulator_charge_not_supported"}}
+        if db.execute("SELECT 1 FROM missions WHERE robot = ? AND status = 'running'", (robot["id"],)).fetchone():
+            return {"status": 409, "body": {"error": "robot_busy"}}
         if not plan["charge"]:
             dequeue(db, robot["id"])
             return {"status": 409, "body": {"error": "charging_not_required", "plan": plan}}
@@ -1137,6 +1424,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"status": 409, "body": {"error": "charger_busy", "conflict": conflict, "queued": queued is not None}}
 
         db.execute("UPDATE robots SET status = 'charging' WHERE id = ?", (robot["id"],))
+        queued = db.execute("SELECT requested_at FROM charger_queue WHERE robot_id = ?", (robot["id"],)).fetchone()
+        db.execute("INSERT INTO charger_admissions(admitted_at, wait_seconds) VALUES (?, ?)", (now, max(0, now - queued["requested_at"]) if queued else 0))
         dequeue(db, robot["id"])
         updated = db.execute("SELECT * FROM robots WHERE id = ?", (robot["id"],)).fetchone()
         return {
@@ -1148,6 +1437,9 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict) or not isinstance(payload.get("id"), str):
             self._send(422, {"error": "robot_id_is_required"})
             return
+        if payload["id"] in SIM_ROBOTS:
+            self._send(409, {"error": "simulator_robot_requires_lab_endpoint"})
+            return
         status = payload.get("status")
         battery = payload.get("battery")
         position = payload.get("position")
@@ -1158,12 +1450,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(422, {"error": "invalid_telemetry"})
             return
         with connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            review_disconnected(db, time.time())
             cursor = db.execute(
                 "UPDATE robots SET status = ?, battery = ?, x = ?, y = ?, updated_at = CURRENT_TIMESTAMP, heartbeat_at = ? WHERE id = ?",
                 (status, battery, position["x"], position["y"], time.time(), payload["id"]),
             )
             if cursor.rowcount:
                 db.execute("INSERT INTO telemetry_history(robot_id, status, battery, x, y) VALUES (?, ?, ?, ?, ?)", (payload["id"], status, battery, position["x"], position["y"]))
+                review_disconnected(db, time.time())
                 if status != "charging":
                     # A robot that reports moving/waiting has left the bay; without
                     # this the charger stays blocked until its lease expires.
@@ -1179,6 +1474,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if SIM_ROBOTS and HOST != "127.0.0.1":
+        raise SystemExit("Simulator robots require MOTIVA_HOST=127.0.0.1")
     initialize_db()
     print(f"Motiva API listening on http://{HOST}:{PORT}")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

@@ -8,11 +8,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /opt/motiva/app
 
-RUN addgroup --system motiva && adduser --system --ingroup motiva motiva \
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && addgroup --system motiva && adduser --system --ingroup motiva motiva \
     && mkdir -p /data \
     && chown motiva:motiva /data
 
-COPY app/server.py app/navigation.py app/integration.py app/vda5050.py app/dispatch.py app/traffic.py app/charging.py app/queueing.py app/analytics.py app/index.html ./
+COPY app/server.py app/navigation.py app/integration.py app/vda5050.py app/dispatch.py app/traffic.py app/charging.py app/queueing.py app/analytics.py app/pilot.py app/vda_sim.py app/index.html ./
 
 USER motiva
 VOLUME ["/data"]

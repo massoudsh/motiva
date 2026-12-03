@@ -35,12 +35,12 @@
       <section class="card" id="fleet" aria-labelledby="fleetTitle"><div class="card-head"><h2 id="fleetTitle">ناوگان ربات‌ها</h2></div><div class="table-wrap"><table><caption>وضعیت آفلاین از تازگی آخرین heartbeat محاسبه می‌شود؛ ربات بدون گزارش تازه هرگز سالم در نظر گرفته نمی‌شود.</caption><thead><tr><th scope="col">ربات</th><th scope="col">وضعیت</th><th scope="col">باتری</th><th scope="col">آخرین گزارش</th><th scope="col">عملیات</th></tr></thead><tbody id="robotRows"><tr><td colspan="5" class="empty">در انتظار داده</td></tr></tbody></table></div></section>
     </div>
     <section class="card missions" id="missions" aria-labelledby="missionsTitle"><div class="card-head"><div><h2 id="missionsTitle">مأموریت‌های اخیر</h2><p class="muted">۱۰ رکورد اخیر؛ جست‌وجو و فیلتر فقط روی همین رکوردها اعمال می‌شود.</p></div><button class="button primary" id="newMission" disabled>مأموریت جدید</button></div>
-      <div class="filters"><label for="missionSearch">جست‌وجو<input id="missionSearch" type="search" placeholder="شناسه، مبدأ، مقصد یا ربات"></label><label for="statusFilter">وضعیت<select id="statusFilter"><option value="">همه وضعیت‌ها</option><option value="waiting">در صف</option><option value="running">در حال اجرا</option><option value="done">تکمیل شده</option><option value="cancelled">لغو شده</option></select></label></div>
+      <div class="filters"><label for="missionSearch">جست‌وجو<input id="missionSearch" type="search" placeholder="شناسه، مبدأ، مقصد یا ربات"></label><label for="statusFilter">وضعیت<select id="statusFilter"><option value="">همه وضعیت‌ها</option><option value="waiting">در صف</option><option value="running">در حال اجرا</option><option value="done">تکمیل شده</option><option value="cancelled">لغو شده</option><option value="needs_review">نیازمند بررسی</option><option value="failed">ناموفق</option></select></label></div>
       <div class="table-wrap"><table><caption id="missionCount">در انتظار داده</caption><thead><tr><th scope="col">شناسه</th><th scope="col">مبدأ</th><th scope="col">مقصد</th><th scope="col">ربات</th><th scope="col">وضعیت</th><th scope="col">زمان ثبت‌شده</th><th scope="col">اولویت</th><th scope="col">پیشرفت</th><th scope="col">عملیات</th></tr></thead><tbody id="missionRows"><tr><td colspan="9" class="empty">در انتظار داده</td></tr></tbody></table></div>
     </section>
     <div class="grid">
       <section class="card" id="queue" aria-labelledby="queueTitle"><div class="card-head"><h2 id="queueTitle">صف کار اولویت‌دار</h2><span class="muted" id="queueCount"></span></div><div class="content" id="queueList"><p class="empty">در انتظار داده</p></div></section>
-      <section class="card" id="analytics" aria-labelledby="analyticsTitle"><div class="card-head"><h2 id="analyticsTitle">تحلیل عملیات</h2><label class="muted" for="analyticsPeriod">بازه<select id="analyticsPeriod"><option value="1">۲۴ ساعت</option><option value="7" selected>۷ روز</option><option value="30">۳۰ روز</option></select></label></div><div class="content" id="analyticsBody"><p class="empty">در انتظار داده</p></div></section>
+      <section class="card" id="analytics" aria-labelledby="analyticsTitle"><div class="card-head"><h2 id="analyticsTitle">تحلیل عملیات</h2><label class="muted" for="analyticsPeriod">بازه<select id="analyticsPeriod"><option value="1">۲۴ ساعت</option><option value="7" selected>۷ روز</option><option value="30">۳۰ روز</option></select></label></div><div class="content" id="shiftBody"></div><div class="content" id="analyticsBody"><p class="empty">در انتظار داده</p></div></section>
     </div>
     <section class="card missions" id="audit" aria-labelledby="auditTitle"><div class="card-head"><h2 id="auditTitle">گزارش ممیزی</h2><span class="muted">آخرین ۲۰ اقدام</span></div><div class="table-wrap"><table><caption>هر ایجاد، تخصیص، لغو، تکمیل و تغییر محدودیت با کاربر و زمان ثبت می‌شود.</caption><thead><tr><th scope="col">زمان</th><th scope="col">کاربر</th><th scope="col">اقدام</th><th scope="col">موضوع</th><th scope="col">جزئیات</th></tr></thead><tbody id="auditRows"><tr><td colspan="5" class="empty">در انتظار داده</td></tr></tbody></table></div></section>
     <noscript><p class="notice">برای استفاده از داشبورد، جاوااسکریپت را فعال کنید.</p></noscript>
@@ -51,18 +51,20 @@
     <h2 id="dialogTitle">مأموریت جدید</h2><p id="dialogDescription" class="muted"></p>
     <div id="createFields"><label for="origin">مبدأ<input id="origin" name="origin" maxlength="200" required autocomplete="off"></label><label for="destination">مقصد<input id="destination" name="destination" maxlength="200" required autocomplete="off"></label></div>
     <div id="assignFields" hidden><label for="robotChoice">ربات<select id="robotChoice" name="robot"></select></label><p id="dispatchHint" class="muted" aria-live="polite"></p><p class="muted">این عملیات فقط رکورد نرم‌افزار را تغییر می‌دهد؛ فرمانی به ربات واقعی ارسال نمی‌شود.</p></div>
+    <div id="resolveFields" hidden><label for="resolveOutcome">نتیجهٔ بررسی<select id="resolveOutcome"><option value="completed">تحویل تأیید شد</option><option value="failed">ناموفق</option><option value="retry">تلاش دوباره (فقط پس از تأیید عدم انجام)</option></select></label><label for="resolveNote">شواهد بررسی<input id="resolveNote" maxlength="500" disabled required></label></div>
     <p id="formError" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="button" id="closeDialog">بازگشت</button><button type="submit" class="button primary" id="submitMission">ثبت مأموریت</button></div>
   </form>
 </dialog>
+<dialog id="timelineDialog" aria-labelledby="timelineTitle"><h2 id="timelineTitle">تاریخچهٔ مأموریت</h2><div id="timelineBody" aria-live="polite"></div><form method="dialog"><button class="button">بستن</button></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat('fa-IR');
   const priorityLabels = {urgent:'فوری',high:'بالا',normal:'عادی',low:'پایین'};
-  const statusLabels = {done:'تکمیل شده',running:'در حال اجرا',waiting:'در صف',cancelled:'لغو شده'};
+  const statusLabels = {done:'تکمیل شده',running:'در حال اجرا',waiting:'در صف',cancelled:'لغو شده',needs_review:'نیازمند بررسی',failed:'ناموفق'};
   const robotLabels = {moving:'در حرکت',waiting:'آماده',charging:'در حال شارژ',offline:'آفلاین'};
-  const actionErrors = {robot_offline:'ربات انتخاب‌شده آفلاین یا بدون گزارش تازه است.',robot_battery_too_low:'باتری این ربات به آستانهٔ شارژ رسیده؛ اول آن را به شارژ بفرستید.',robot_not_found:'ربات پیدا نشد.',mission_not_assignable:'وضعیت مأموریت تغییر کرده؛ دوباره به‌روزرسانی کنید.',only_waiting_missions_can_be_cancelled:'فقط مأموریت در صف قابل لغو است.',only_running_missions_can_complete:'فقط مأموریت در حال اجرا قابل تکمیل است.',mission_not_found:'مأموریت پیدا نشد.',origin_and_destination_are_required:'مبدأ و مقصد را وارد کنید.',no_eligible_robot:'ربات واجد شرایطی برای تخصیص خودکار وجود ندارد.',charging_not_required:'این ربات در حال حاضر نیازی به شارژ ندارد.',no_chargers_configured:'هنوز شارژری ثبت نشده است.',all_chargers_busy:'همهٔ شارژرها اشغال‌اند.',charger_unavailable:'شارژر انتخاب‌شده در دسترس نیست.',charger_busy:'شارژر همین حالا توسط ربات دیگری گرفته شد.'};
+  const actionErrors = {robot_charging:'ربات در حال شارژ است.',robot_busy:'ربات مأموریت فعالی دارد.',robot_safety_interlock:'ربات وضعیت حفاظتی فعال دارد.',mission_needs_review:'ابتدا نتیجهٔ بررسی مأموریت را ثبت کنید.',fresh_idle_robot_state_required:'پس از اتصال مجدد، وضعیت آمادهٔ ربات باید تأیید شود.',managed_order_retry_not_supported:'تلاش مجدد برای فرمان شبیه‌ساز فعال نیست.',blocked_by_traffic:'مسیر به دلیل ترافیک مسدود است.',no_route:'مسیر معتبری پیدا نشد.',lease_conflict:'رزرو مسیر ممکن نیست.',robot_offline:'ربات انتخاب‌شده آفلاین یا بدون گزارش تازه است.',robot_battery_too_low:'باتری این ربات به آستانهٔ شارژ رسیده؛ اول آن را به شارژ بفرستید.',robot_not_found:'ربات پیدا نشد.',mission_not_assignable:'وضعیت مأموریت تغییر کرده؛ دوباره به‌روزرسانی کنید.',only_waiting_missions_can_be_cancelled:'فقط مأموریت در صف قابل لغو است.',only_running_missions_can_complete:'فقط مأموریت در حال اجرا قابل تکمیل است.',mission_not_found:'مأموریت پیدا نشد.',origin_and_destination_are_required:'مبدأ و مقصد را وارد کنید.',no_eligible_robot:'ربات واجد شرایطی برای تخصیص خودکار وجود ندارد.',charging_not_required:'این ربات در حال حاضر نیازی به شارژ ندارد.',no_chargers_configured:'هنوز شارژری ثبت نشده است.',all_chargers_busy:'همهٔ شارژرها اشغال‌اند.',charger_unavailable:'شارژر انتخاب‌شده در دسترس نیست.',charger_busy:'شارژر همین حالا توسط ربات دیگری گرفته شد.'};
   const componentLabels = {battery:'باتری',workload:'بار کاری',distance:'فاصله'};
   const reasonLabels = {status_offline:'آفلاین یا بدون گزارش تازه',status_charging:'در حال شارژ',battery_unknown:'باتری نامشخص',battery_below_threshold:'باتری کمتر از حد آستانه'};
   const alertLabels = {low_battery:'باتری کم',robot_offline:'بدون گزارش تازه',mission_waiting:'مأموریت در صف',emergency_stop:'توقف اضطراری',protective_field:'ورود به میدان حفاظتی',charger_queue_stuck:'در صف شارژ مانده'};
@@ -77,10 +79,12 @@
   }
   function missionActions(mission) {
     const id = escapeHtml(mission.id), disabled = !connected || submitting ? ' disabled' : '';
-    if (mission.status === 'waiting') return `<button class="button" data-action="assign" data-id="${id}"${disabled}>تخصیص ربات</button><button class="button danger" data-action="cancel" data-id="${id}"${disabled}>لغو</button>`;
-    if (mission.status === 'running') return `<button class="button" data-action="complete" data-id="${id}"${disabled}>تکمیل</button>`;
-    if (mission.status === 'cancelled') return `<button class="button" data-action="assign" data-id="${id}"${disabled}>تخصیص مجدد</button>`;
-    return '—';
+    const timeline = `<button class="button" data-action="timeline" data-id="${id}"${disabled}>تاریخچه</button>`;
+    if (mission.status === 'needs_review') return timeline + `<button class="button" data-action="resolve" data-id="${id}"${disabled}>ثبت بررسی</button>`;
+    if (mission.status === 'waiting') return timeline + `<button class="button" data-action="assign" data-id="${id}"${disabled}>تخصیص ربات</button><button class="button danger" data-action="cancel" data-id="${id}"${disabled}>لغو</button>`;
+    if (mission.status === 'running' && !mission.simulator_managed) return timeline + `<button class="button" data-action="complete" data-id="${id}"${disabled}>تکمیل</button>`;
+    if (mission.status === 'cancelled' && mission.source !== 'wms') return timeline + `<button class="button" data-action="assign" data-id="${id}"${disabled}>تخصیص مجدد</button>`;
+    return timeline;
   }
   function renderMissions() {
     const query = $('missionSearch').value.trim().toLocaleLowerCase(), status = $('statusFilter').value;
@@ -100,13 +104,32 @@
     const share = data.fleet.moving_sample_share_percent;
     $('analyticsBody').innerHTML = `<p>نرخ تکمیل مأموریت: <strong>${data.missions.completion_rate_percent === null ? '—' : number.format(data.missions.completion_rate_percent) + '٪'}</strong></p><p class="muted">مأموریت‌ها — ${statuses}</p><div class="bars" role="img" aria-label="نمونه‌های تله‌متری روزانه">${bars || '<span></span>'}</div><p class="muted">سهم نمونه‌های حرکت (تخمینی): ${share === null ? '—' : number.format(share) + '٪'}</p><p class="muted">فعال‌ترین ربات‌ها: ${busiest}</p>`;
   }
+  function renderShifts(data) {
+    const seconds = value => value == null ? '—' : `${number.format(value)} ثانیه`;
+    $('shiftBody').innerHTML = '<h3>عملکرد شیفت‌ها (هشت ساعته)</h3>' + (data.shifts.map(shift => `<details><summary><bdi>${escapeHtml(shift.local_shift_start)}</bdi> — ${number.format(shift.completed_moves)} جابه‌جایی تکمیل‌شده</summary><p>زمان چرخه: میانه ${seconds(shift.median_cycle_seconds)}؛ صدک ۹۵ ${seconds(shift.p95_cycle_seconds)}. میانهٔ صف شارژ: ${seconds(shift.median_charger_wait_seconds)}.</p><p>مأموریت‌ها: ${shift.mission_ids.map(escapeHtml).join('، ') || '—'}</p><p>انسداد مسیر: ${shift.route_blocks.map(b => `${escapeHtml(b.node)} (${number.format(b.count)} رویداد؛ ${seconds(b.observed_delay_seconds)} تا تخصیص بعدی؛ ${b.mission_ids.map(escapeHtml).join('، ')})`).join('؛ ') || '—'}</p></details>`).join('') || '<p class="muted">هنوز دادهٔ اندازه‌گیری‌شده‌ای ثبت نشده است.</p>');
+  }
+  async function openTimeline(id) {
+    const trigger = document.activeElement, dialog = $('timelineDialog');
+    dialog.addEventListener('close', () => { if (document.contains(trigger)) trigger.focus(); }, {once:true});
+    $('timelineTitle').textContent = `تاریخچهٔ ${id}`;
+    $('timelineBody').textContent = 'در حال دریافت…'; dialog.showModal();
+    const target = $('timelineBody');
+    const token = Symbol(); target.requestToken = token;
+    try {
+      const data = await request(`/api/missions/${encodeURIComponent(id.replace('M-',''))}/timeline`);
+      if (!dialog.open || target.requestToken !== token) return;
+      const events = data.events.map(e => `<li>${escapeHtml(formatTime(e.recorded_at))} · <bdi>${escapeHtml(e.action)}</bdi> · ${escapeHtml(e.detail)}</li>`).join('');
+      const attempts = data.attempts.map(a => `<details><summary>${escapeHtml(a.robot_id)} — ${escapeHtml(a.route_status || '—')} — ${number.format(a.samples.length)} نمونه</summary><p>مسیر: ${a.zones.map(escapeHtml).join(' ← ') || '—'}</p><ol>${a.samples.map(v => `<li>${escapeHtml(formatTime(v.recorded_at))} — ${robotLabels[v.status] || '—'} — (${number.format(v.x)}، ${number.format(v.y)})</li>`).join('')}</ol>${a.samples_truncated ? '<p>نمونه‌ها محدود به ۲۰۰ رکورد اخیرند.</p>' : ''}</details>`).join('');
+      target.innerHTML = `<p>وضعیت فعلی ربات: ${robotLabels[data.robot?.status] || '—'}</p><ol>${events || '<li>رویدادی ثبت نشده است.</li>'}</ol>${attempts}`;
+    } catch (error) { if (target.requestToken === token) target.textContent = 'دریافت تاریخچه ناموفق بود.'; }
+  }
   function renderAudit(entries) {
     $('auditRows').innerHTML = entries.map(entry => `<tr><td>${escapeHtml(formatTime(entry.recorded_at))}</td><td><bdi>${escapeHtml(entry.actor)}</bdi></td><td><bdi>${escapeHtml(entry.action)}</bdi></td><td><bdi>${escapeHtml(entry.subject)}</bdi></td><td>${escapeHtml(entry.detail || '—')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">اقدامی ثبت نشده است.</td></tr>';
   }
   async function loadPanels() {
     try {
-      const [queue, analyticsData, audit] = await Promise.all([request('/api/missions/queue'), request(`/api/analytics?days=${encodeURIComponent($('analyticsPeriod').value)}`), request('/api/audit?limit=20')]);
-      renderQueue(queue.queue); renderAnalytics(analyticsData); renderAudit(audit.entries);
+      const [queue, analyticsData, audit, shifts] = await Promise.all([request('/api/missions/queue'), request(`/api/analytics?days=${encodeURIComponent($('analyticsPeriod').value)}`), request('/api/audit?limit=20'), request(`/api/analytics/shifts?days=${encodeURIComponent($('analyticsPeriod').value)}`)]);
+      renderQueue(queue.queue); renderAnalytics(analyticsData); renderAudit(audit.entries); renderShifts(shifts);
     } catch (error) { notify('دریافت صف، تحلیل یا ممیزی ناموفق بود.'); }
   }
   function chargeAction(robot) {
@@ -214,12 +237,14 @@
     if (!connected || submitting) return;
     dialogTrigger = document.activeElement; action = mode; selectedId = missionId;
     $('missionForm').reset(); $('formError').textContent = '';
+    $('resolveFields').hidden = $('resolveNote').disabled = mode !== 'resolve';
+    $('resolveOutcome').options[2].disabled = latestMissions.find(m => m.id === missionId)?.simulator_managed === true;
     $('createFields').hidden = mode !== 'create'; $('assignFields').hidden = mode !== 'assign';
     $('origin').disabled = $('destination').disabled = mode !== 'create'; $('robotChoice').disabled = mode !== 'assign';
     $('robotChoice').required = mode === 'assign';
-    $('dialogTitle').textContent = {create:'مأموریت جدید',assign:'تخصیص ربات',cancel:'لغو مأموریت',complete:'تکمیل مأموریت'}[mode];
+    $('dialogTitle').textContent = {create:'مأموریت جدید',assign:'تخصیص ربات',cancel:'لغو مأموریت',complete:'تکمیل مأموریت',resolve:'ثبت نتیجهٔ بررسی'}[mode];
     $('dialogDescription').textContent = mode === 'cancel' ? `مأموریت ${missionId} لغو شود؟ لغو فقط برای مأموریت در صف مجاز است.` : missionId;
-    $('submitMission').textContent = {create:'ثبت مأموریت',assign:'تأیید تخصیص',cancel:'تأیید لغو'}[mode];
+    $('submitMission').textContent = {create:'ثبت مأموریت',assign:'تأیید تخصیص',cancel:'تأیید لغو',complete:'تأیید تکمیل',resolve:'ثبت نتیجه'}[mode];
     $('robotChoice').replaceChildren();
     const autoOption = document.createElement('option'); autoOption.value = '__auto__'; autoOption.id = 'robotOption-auto';
     autoOption.textContent = 'تخصیص خودکار (انتخاب سیستم)';
@@ -247,13 +272,14 @@
       if (!choice) return;
       payload = choice === '__auto__' ? {auto: true} : {robot: choice};
     }
+    if (action === 'resolve') payload = {outcome:$('resolveOutcome').value,note:$('resolveNote').value.trim()};
     submitting = true; $('formError').textContent = ''; syncControls();
     try {
       const result = await request(path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       $('missionDialog').close();
       if (refreshing) await refreshing;
       const refreshed = await refreshOverview();
-      const assigned = action === 'assign' && result && result.mission ? `مأموریت به ${result.mission.robot} سپرده شد.` : action === 'cancel' ? 'مأموریت لغو شد.' : action === 'complete' ? 'مأموریت تکمیل شد.' : 'مأموریت ثبت شد.';
+      const assigned = action === 'assign' && result && result.mission ? `مأموریت به ${result.mission.robot} سپرده شد.` : action === 'cancel' ? 'مأموریت لغو شد.' : action === 'complete' ? 'مأموریت تکمیل شد.' : action === 'resolve' ? 'نتیجهٔ بررسی ثبت شد.' : 'مأموریت ثبت شد.';
       notify(refreshed ? assigned : 'عملیات ثبت شد، اما دریافت فهرست جدید ناموفق بود.');
     } catch (error) {
       $('formError').textContent = error.name === 'AbortError' || error instanceof TypeError ? 'پاسخ دریافت نشد؛ ممکن است عملیات ثبت شده باشد. پیش از تکرار، فهرست را به‌روزرسانی کنید.' : error.message;
@@ -275,13 +301,13 @@
   $('analyticsPeriod').addEventListener('change', loadPanels);
   $('newMission').addEventListener('click', () => openMission('create'));
   $('missionSearch').addEventListener('input', renderMissions); $('statusFilter').addEventListener('change', renderMissions);
-  $('missionRows').addEventListener('click', event => { const button = event.target.closest('[data-action]'); if (button && !button.disabled) openMission(button.dataset.action, button.dataset.id); });
+  $('missionRows').addEventListener('click', event => { const button = event.target.closest('[data-action]'); if (button && !button.disabled) { if (button.dataset.action === 'timeline') openTimeline(button.dataset.id); else openMission(button.dataset.action, button.dataset.id); } });
   $('missionForm').addEventListener('submit', submitMission);
   $('closeDialog').addEventListener('click', () => $('missionDialog').close());
   $('missionDialog').addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
   $('missionDialog').addEventListener('close', () => { if (dialogTrigger && document.contains(dialogTrigger)) dialogTrigger.focus(); dialogTrigger = null; });
   refreshOverview();
-  setInterval(() => { if (!document.hidden && !$('missionDialog').open && !submitting && !document.activeElement?.closest('#missions')) refreshOverview(); }, 15000);
+  setInterval(() => { if (!document.hidden && !$('missionDialog').open && !$('timelineDialog').open && !submitting && !document.activeElement?.closest('#missions')) refreshOverview(); }, 15000);
 </script>
 </body>
 </html>

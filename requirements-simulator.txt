@@ -1,0 +1,2 @@
+# Optional dependency for the isolated MQTT lab; not needed by the app or tests.
+paho-mqtt==2.1.0
