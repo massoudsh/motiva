@@ -20,6 +20,8 @@ import vda5050
 import analytics
 import queueing
 import shift_lab
+import order_lab
+import pilot
 
 from navigation import shortest_path
 from integration import decode_event, valid_signature
@@ -142,6 +144,7 @@ def initialize_db() -> None:
         db.execute("""CREATE TABLE IF NOT EXISTS charger_queue (
             robot_id TEXT PRIMARY KEY, battery INTEGER NOT NULL,
             requested_at REAL NOT NULL, critical INTEGER NOT NULL DEFAULT 0)""")
+        pilot.initialize(db)
         if not db.execute("SELECT 1 FROM missions LIMIT 1").fetchone():
             db.executemany("INSERT INTO missions VALUES (?, ?, ?, ?, ?, ?)", SEED_MISSIONS)
         db.execute("INSERT OR IGNORE INTO mission_details(mission_id) SELECT id FROM missions")
@@ -518,8 +521,9 @@ class Handler(BaseHTTPRequestHandler):
             self.get_charge_plan(charge_get.group(1))
             return
         self.path = path
-        if self.path in {"/", "/shift-lab"}:
-            page = "shift-lab.html" if self.path == "/shift-lab" else "index.html"
+        pages = {"/": "index.html", "/shift-lab": "shift-lab.html", "/pilot": "pilot.html"}
+        if self.path in pages:
+            page = pages[self.path]
             body = Path(__file__).with_name(page).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -548,6 +552,8 @@ class Handler(BaseHTTPRequestHandler):
             self.get_audit(self._query())
         elif self.path == "/api/analytics":
             self.get_analytics(self._query())
+        elif self.path == "/api/pilot":
+            self.get_pilot()
         elif self.path == "/api/shift-lab":
             self.get_shift_lab(parse_qs(self.query_string, keep_blank_values=True))
         else:
@@ -558,6 +564,12 @@ class Handler(BaseHTTPRequestHandler):
         payload = self._read_json()
         if payload is None:
             self._send(400, {"error": "invalid_json"})
+            return
+        if path == "/api/pilot/incidents":
+            self.update_incident(payload)
+            return
+        if path == "/api/pilot/order-lab":
+            self.run_order_lab(payload)
             return
         if path == "/api/integrations/events":
             self.receive_integration_event(payload)
@@ -787,6 +799,68 @@ class Handler(BaseHTTPRequestHandler):
             self._send(422, {"error": "invalid_bays"})
             return
         self._send(200, shift_lab.snapshot(site, int(step), int(bays)))
+
+    def get_pilot(self) -> None:
+        now = time.time()
+        with connection() as db:
+            db.execute("BEGIN")
+            robots = {row["id"]: robot_payload(row, now) for row in db.execute("SELECT * FROM robots")}
+            edges = [tuple(row) for row in db.execute("SELECT source,target FROM map_edges")]
+            nodes = {row[0] for row in db.execute("SELECT id FROM map_nodes")}
+            obstacles = {row[0] for row in db.execute("SELECT node_id FROM map_obstacles WHERE active=1")}
+            reservations = read_reservations(db)
+            missions = [dict(row) for row in db.execute("""SELECT m.id,m.origin,m.destination,m.robot,m.status,d.deadline,d.priority
+                FROM missions m JOIN mission_details d ON d.mission_id=m.id WHERE m.status IN ('waiting','running')""")]
+            busy = {m['robot'] for m in missions if m['status'] == 'running'}
+            occupancies = charging_occupancies(db, now)
+            plugged_in = {item['robot_id'] for item in occupancies}
+            fleet = [{**robot, 'active_missions': int(robot['id'] in busy or robot['id'] in plugged_in)} for robot in robots.values()]
+            bays = charging.free_chargers(read_chargers(db), occupancies, now)
+            urgent = sum(m['status'] == 'waiting' and m['priority'] == 'urgent' for m in missions)
+            charge = pilot.charge_comparison(fleet, len(bays), urgent, read_queue(db), now)
+            inbox = pilot.incidents(db)
+            open_count = db.execute("SELECT count(*) FROM incidents WHERE resolved_at IS NULL").fetchone()[0]
+            completions = [dict(row) for row in db.execute("""SELECT d.deadline,CAST(strftime('%s', max(a.recorded_at)) AS INTEGER) AS completed_at
+                FROM audit_log a JOIN mission_details d ON a.subject='M-' || d.mission_id
+                WHERE a.action='mission.complete' AND CAST(strftime('%s', a.recorded_at) AS INTEGER)>=? GROUP BY d.mission_id""",
+                (int(now // 28800) * 28800 - 28800,))]
+        for mission in missions:
+            preview = pilot.route_preview(edges, nodes, obstacles, reservations, mission, now)
+            robot = robots.get(mission['robot'])
+            mission['preview'] = preview
+            mission['risk'] = pilot.deadline_risk(mission['deadline'], now,
+                offline=robot is not None and robot['status'] == 'offline',
+                blocked=preview['status'] in {'no_route', 'waiting_on_lease'})
+        rank = {'overdue': 0, 'at_risk': 1, 'no_warning': 2, 'unknown': 3}
+        missions.sort(key=lambda m: (rank[m['risk']['level']], m['risk']['margin_minutes'] or 0, m['id']))
+        self._send(200, {'site': os.environ.get('MOTIVA_SITE_NAME', 'Local site'), 'incidents': inbox,
+                         'missions': missions[:100], 'active_missions': len(missions), 'charge': charge,
+                         'handover': {'open_incidents': open_count,
+                                      'overdue_missions': sum(m['risk']['level'] == 'overdue' for m in missions),
+                                      'shifts': pilot.handover(completions, now)}})
+
+    def update_incident(self, payload: Any) -> None:
+        body = payload if isinstance(payload, dict) else {}
+        incident_id, action, detail = body.get('id'), body.get('action'), body.get('detail')
+        if (type(incident_id) is not int or not 1 <= incident_id <= 2**63 - 1
+                or action not in ('acknowledge', 'assign', 'resolve')
+                or (detail is not None and (not isinstance(detail, str) or len(detail) > 200))
+                or (action in ('assign', 'resolve') and not (detail and detail.strip()))):
+            self._send(422, {'error': 'invalid_incident_update'})
+            return
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            status = pilot.change_incident(db, incident_id, action, detail.strip() if detail else None, time.time())
+        self._send(status, {'updated': True} if status == 200 else
+                   {'error': 'incident_not_found' if status == 404 else 'incident_state_changed'})
+
+    def run_order_lab(self, payload: Any) -> None:
+        body = payload if isinstance(payload, dict) else {}
+        adapter, case = body.get('adapter'), body.get('case')
+        if adapter not in order_lab.ADAPTERS or case not in order_lab.OUTCOMES:
+            self._send(422, {'error': 'invalid_order_scenario'})
+            return
+        self._send(200, order_lab.rehearse(adapter, case))
 
     def get_alerts(self) -> None:
         now = time.time()
@@ -1198,7 +1272,24 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
+class OperationsServer(ThreadingHTTPServer):
+    next_incident_scan = 0.0
+
+    def service_actions(self) -> None:
+        monotonic = time.monotonic()
+        if monotonic < self.next_incident_scan:
+            return
+        self.next_incident_scan = monotonic + 5
+        try:
+            with connection() as db:
+                db.execute('BEGIN IMMEDIATE')
+                pilot.detect_incidents(db, time.time(), robot_payload)
+        except sqlite3.Error as error:
+            print(f'Incident scan deferred: {error}', flush=True)
+
+
 if __name__ == "__main__":
     initialize_db()
     print(f"Motiva API listening on http://{HOST}:{PORT}")
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    with OperationsServer((HOST, PORT), Handler) as httpd:
+        httpd.serve_forever()

@@ -85,7 +85,7 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">موجَک <small>MOTIVA · SHIFT LAB</small></div>
-    <a class="back" href="/">→ بازگشت به مرکز عملیات</a>
+    <nav><a class="back" href="/">مرکز عملیات</a> · <a href="/pilot">میز سرشیفت</a></nav>
   </header>
 
   <div class="hero">
@@ -185,11 +185,14 @@
     const baysHtml = Array.from({length: bays}, (_, i) => `<span class="bay on">${escapeHtml(charge.admit[i] || '—')}</span>`).join('');
     const queueHtml = charge.waiting.length ? charge.waiting.map(entry => `<span class="bay queue" title="انتظار از دقیقهٔ ${fa(Math.round(entry.requested_at / 60))}">${escapeHtml(entry.robot_id)}</span>`).join('') : '<span class="tiny muted">صف شارژ خالی است</span>';
     $('siteTag').textContent = data.sites[data.site] + ' · ' + data.shift_start;
+    const policy = data.charge_comparison;
+    const topUps = policy.top_up.map(escapeHtml).join('، ') || 'هیچ‌کدام';
     $('fleetBody').innerHTML = data.robots.map(robotCard).join('')
       + `<div class="callout">پیشنهاد تخصیص: <b>${data.dispatch.selected ? escapeHtml(data.dispatch.selected) : 'ربات واجد شرایطی نیست'}</b>${data.dispatch.selected ? ' — با همان امتیازدهی باتری و بار کاریِ موتور واقعی.' : ''}</div>
          <div class="tiny muted" style="margin-top:14px">شارژرها (${fa(bays)} جایگاه)</div>
          <div class="charge-line">${baysHtml}${baysHtml ? '<span class="muted">→</span>' : ''}${queueHtml}</div>
-         <p class="tiny muted">آستانهٔ ارسال به شارژ ${fa(data.assumptions.charge_threshold_percent)}٪ و باتری بحرانی ${fa(data.assumptions.critical_battery_percent)}٪ است؛ همان مقادیر موتور عملیات.</p>`;
+         <p class="tiny muted">آستانهٔ ارسال به شارژ ${fa(data.assumptions.charge_threshold_percent)}٪ و باتری بحرانی ${fa(data.assumptions.critical_battery_percent)}٪ است؛ همان مقادیر موتور عملیات.</p>
+         <div class="callout"><b>تمرین شارژ تکمیلی</b><br>روال پایه فقط ربات کم‌باتری را شارژ می‌کند. در نسخهٔ تکمیلی: ${topUps}؛ ذخیرهٔ سفارش فوری: ${fa(policy.reserve)} ربات. آمادگی قبل و بعد: ${fa(policy.ready_before)} / ${fa(policy.ready_after)}.</div>`;
   }
 
   function renderMap() {

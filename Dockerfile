@@ -12,7 +12,7 @@ RUN addgroup --system motiva && adduser --system --ingroup motiva motiva \
     && mkdir -p /data \
     && chown motiva:motiva /data
 
-COPY app/server.py app/navigation.py app/integration.py app/vda5050.py app/dispatch.py app/traffic.py app/charging.py app/queueing.py app/analytics.py app/shift_lab.py app/index.html app/shift-lab.html ./
+COPY app/server.py app/navigation.py app/integration.py app/vda5050.py app/dispatch.py app/traffic.py app/charging.py app/queueing.py app/analytics.py app/shift_lab.py app/index.html app/shift-lab.html app/pilot.py app/order_lab.py app/pilot.html ./
 
 USER motiva
 VOLUME ["/data"]

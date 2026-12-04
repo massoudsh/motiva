@@ -16,7 +16,7 @@
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">موجَک <small lang="en">MOTIVA OPERATIONS</small></div>
-    <nav class="nav" aria-label="ناوبری اصلی"><a href="#overview">نمای کلی</a><a href="#fleet">ناوگان</a><a href="#mapSection">نقشه</a><a href="#missions">مأموریت‌ها</a><a href="#queue">صف کار</a><a href="#analytics">تحلیل</a><a href="#audit">ممیزی</a><a href="/shift-lab">آزمایشگاه شیفت</a></nav>
+    <nav class="nav" aria-label="ناوبری اصلی"><a href="#overview">نمای کلی</a><a href="#fleet">ناوگان</a><a href="#mapSection">نقشه</a><a href="#missions">مأموریت‌ها</a><a href="#queue">صف کار</a><a href="#analytics">تحلیل</a><a href="#audit">ممیزی</a><a href="/shift-lab">آزمایشگاه شیفت</a><a href="/pilot">میز سرشیفت</a></nav>
     <p class="muted">نسخه آزمایشی محلی<br>اتصال سخت‌افزاری و WMS پیاده‌سازی نشده است.</p>
   </aside>
   <main class="main" id="main" tabindex="-1">
@@ -49,7 +49,7 @@
 <dialog id="missionDialog" aria-labelledby="dialogTitle">
   <form id="missionForm">
     <h2 id="dialogTitle">مأموریت جدید</h2><p id="dialogDescription" class="muted"></p>
-    <div id="createFields"><label for="origin">مبدأ<input id="origin" name="origin" maxlength="200" required autocomplete="off"></label><label for="destination">مقصد<input id="destination" name="destination" maxlength="200" required autocomplete="off"></label></div>
+    <div id="createFields"><label for="origin">مبدأ<input id="origin" name="origin" maxlength="200" required autocomplete="off"></label><label for="destination">مقصد<input id="destination" name="destination" maxlength="200" required autocomplete="off"></label><label for="deadline">مهلت اختیاری (زمان محلی دستگاه)<input id="deadline" name="deadline" type="datetime-local"></label></div>
     <div id="assignFields" hidden><label for="robotChoice">ربات<select id="robotChoice" name="robot"></select></label><p id="dispatchHint" class="muted" aria-live="polite"></p><p class="muted">این عملیات فقط رکورد نرم‌افزار را تغییر می‌دهد؛ فرمانی به ربات واقعی ارسال نمی‌شود.</p></div>
     <p id="formError" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="button" id="closeDialog">بازگشت</button><button type="submit" class="button primary" id="submitMission">ثبت مأموریت</button></div>
@@ -217,6 +217,7 @@
     $('createFields').hidden = mode !== 'create'; $('assignFields').hidden = mode !== 'assign';
     $('origin').disabled = $('destination').disabled = mode !== 'create'; $('robotChoice').disabled = mode !== 'assign';
     $('robotChoice').required = mode === 'assign';
+    $('deadline').disabled = mode !== 'create';
     $('dialogTitle').textContent = {create:'مأموریت جدید',assign:'تخصیص ربات',cancel:'لغو مأموریت',complete:'تکمیل مأموریت'}[mode];
     $('dialogDescription').textContent = mode === 'cancel' ? `مأموریت ${missionId} لغو شود؟ لغو فقط برای مأموریت در صف مجاز است.` : missionId;
     $('submitMission').textContent = {create:'ثبت مأموریت',assign:'تأیید تخصیص',cancel:'تأیید لغو'}[mode];
@@ -241,6 +242,7 @@
     if (action === 'create') {
       payload = {origin:$('origin').value.trim(),destination:$('destination').value.trim()};
       if (!payload.origin || !payload.destination) { $('formError').textContent = 'مبدأ و مقصد نباید خالی باشند.'; return; }
+      if ($('deadline').value) payload.deadline = new Date($('deadline').value).toISOString();
       path = '/api/missions';
     } else if (action === 'assign') {
       const choice = $('robotChoice').value;

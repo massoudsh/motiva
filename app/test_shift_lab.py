@@ -39,7 +39,7 @@ class ShiftLabTests(unittest.TestCase):
         self.assertEqual(two['charge']['waiting'], [])
         self.assertEqual(two['plans'], zero['plans'])
         self.assertEqual(one['dispatch']['selected'], 'AT-01')
-        self.assertEqual(one['dispatch']['candidates'][-1]['reason'], 'status_offline')
+        self.assertEqual(next(row for row in one['dispatch']['candidates'] if row['id'] == 'AT-04')['reason'], 'status_offline')
 
     def test_http_page_and_api_work_without_a_database(self):
         with patch.object(server, 'connection', side_effect=AssertionError('demo must not touch the database')):

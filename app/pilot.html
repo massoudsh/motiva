@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موجَک | میز سرشیفت</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--card:#141e31;--line:#3a4b67;--text:#e9effb;--muted:#a9bad4;--accent:#67e8f9;--warn:#fde68a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.8 Tahoma,Arial,sans-serif}main{max-width:1180px;margin:auto;padding:24px}a{color:var(--accent)}h1,h2,h3,p{margin:0 0 8px}h1{font-size:clamp(23px,5vw,36px)}h2{font-size:19px}header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.muted{color:var(--muted)}.warning{color:var(--warn)}.plate{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:19px;margin:14px 0;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}button,input,select{font:inherit;background:#18263c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 12px;max-width:100%;min-height:44px}button{cursor:pointer}button:disabled{opacity:.65;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}summary{cursor:pointer;min-height:38px}details+details{border-top:1px solid var(--line);padding-top:8px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:37rem}th,td{text-align:start;padding:9px;border-block-end:1px solid var(--line)}.route{font:14px monospace;overflow-wrap:anywhere}ul,ol{padding-inline-start:24px}label{display:inline-grid;gap:4px}form{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}output{display:block}.tag{color:var(--accent);border:1px solid var(--line);padding:2px 8px;border-radius:20px}@media(max-width:780px){.grid{grid-template-columns:1fr;gap:0}main{padding:14px}}
+</style>
+</head>
+<body><main>
+<header><div><p class="muted">MOTIVA / PILOT DESK</p><h1>میز سرشیفت</h1></div><nav aria-label="صفحه‌های عملیات"><a href="/">مرکز عملیات</a> · <a href="/shift-lab">آزمایشگاه شیفت</a></nav></header>
+<p class="muted">رخدادها و برنامه‌ریزی از دیتابیس محلی؛ هیچ پیش‌نمایشی مسیر، شارژر یا ربات را تغییر نمی‌دهد.</p>
+<div class="row"><p id="status" role="status">در حال دریافت داده…</p><button id="refresh" type="button">تازه‌سازی</button></div>
+<div class="grid">
+<section class="plate"><h2>تحویل شیفت</h2><div id="handover"></div></section>
+<section class="plate"><h2>پیش‌نمایش شارژ و آمادگی</h2><div id="charge"></div><p class="muted">اول باتری کم، سپس شارژ تکمیلی فقط در ظرفیت مازاد.</p></section>
+</div>
+<section class="plate"><h2>صندوق رخدادها و بازپخش شواهد</h2><div id="incidents"></div></section>
+<section class="plate"><h2>هشدار مهلت و پیش‌نمایش مسیر</h2><p class="muted">حاشیهٔ زمانی، پیش‌بینی زمان رسیدن نیست. مسیرهای مأموریت از مبدأ ثبت‌شده محاسبه می‌شوند، نه موقعیت لحظه‌ای.</p><div id="routes" class="scroll"></div></section>
+<section class="plate"><h2>تمرین تأیید سفارش بین دو آداپتور</h2><p class="warning">فقط شبیه‌سازی، بدون MQTT یا فرمان به ربات واقعی.</p>
+<form id="orderForm"><label>آداپتور<select name="adapter"><option value="lynx">Lynx</option><option value="kite">Kite</option></select></label><label>پاسخ آداپتور<select name="case"><option value="accept">پذیرش</option><option value="reject">رد</option><option value="silent">بدون پاسخ</option><option value="mismatch">پاسخ نامرتبط</option></select></label><button>اجرای تمرین</button></form><output id="orderResult" aria-live="polite"></output></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fa = new Intl.NumberFormat('fa-IR');
+const esc = value => String(value ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const list = (items, format) => items.map(format).join('، ') || '—';
+const time = seconds => seconds == null ? '—' : new Date(seconds * 1000).toLocaleString('fa-IR');
+const riskLabels = {overdue:'گذشته از مهلت',at_risk:'در خطر',no_warning:'بدون هشدار',unknown:'مهلت دقیق ندارد'};
+const reasons = {no_timed_deadline:'مهلت دارای منطقهٔ زمانی ثبت نشده',robot_offline:'ربات آفلاین',route_blocked:'مسیر بسته',deadline_passed:'مهلت گذشته',deadline_within_15_minutes:'تا مهلت ۱۵ دقیقه یا کمتر'};
+const routeLabels = {unmapped:'مبدأ یا مقصد روی نقشه نیست',no_route:'مسیر موجود نیست',clear:'بدون مانع رزروی',detour_available:'مسیر جایگزین موجود است',waiting_on_lease:'منتظر آزادشدن رزرو'};
+const incidentLabels = {open:'باز',acknowledged:'دیده شد',resolved:'حل شد',detected:'ثبت رخداد',assign:'ارجاع',acknowledge:'تأیید مشاهده',resolve:'حل'};
+const orderLabels = {sent:'ارسال شبیه‌سازی‌شده',accepted:'پذیرفته شد',rejected:'رد شد',timed_out:'مهلت پاسخ تمام شد',ignored_state:'پاسخ نامرتبط نادیده گرفته شد'};
+let loading = false;
+async function request(path, body) {
+  const response = await fetch(path, {cache:'no-store', ...(body ? {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {}), signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+function render(data) {
+  const h = data.handover, c = data.charge;
+  $('handover').innerHTML = `<p><b>${esc(data.site)}</b> · ${fa.format(h.open_incidents)} رخداد باز · ${fa.format(h.overdue_missions)} کار دیرکرده</p>`
+    + h.shifts.map(s => `<p><bdi>${esc(s.start_utc.slice(0,16).replace('T', ' '))} UTC</bdi> · ${fa.format(s.completed)} تکمیل · به‌موقع: ${s.on_time_percent == null ? '—' : fa.format(s.on_time_percent) + '٪'} (${fa.format(s.on_time)} از ${fa.format(s.with_deadline)} مهلت معتبر)</p>`).join('');
+  $('charge').innerHTML = `<p>${fa.format(c.free_bays)} جایگاه آزاد · ${fa.format(c.urgent_jobs)} سفارش فوری در صف</p><p>طبق آستانه: ${list(c.threshold_admit, esc)}</p><p>شارژ تکمیلی: ${list(c.top_up, esc)}</p><p>ربات آماده: ${fa.format(c.ready_before)} ← ${fa.format(c.ready_after)} (ذخیرهٔ هدف: ${fa.format(c.reserve)})</p>`;
+  const opened = new Set([...$('incidents').querySelectorAll('details[open]')].map(el => el.dataset.id));
+  $('incidents').innerHTML = data.incidents.map(i => {
+    const e = i.evidence, r = e.robot;
+    const events = [
+      ...i.events.map(item => [item.occurred_at, incidentLabels[item.action] + (item.detail ? ': ' + item.detail : '')]),
+      ...e.telemetry.map(item => [Date.parse(item.recorded_at.replace(' ', 'T') + 'Z') / 1000, `${item.status} · ${fa.format(item.battery)}٪ · (${item.x}, ${item.y})`]),
+      ...e.mission_events.map(item => [Date.parse(item.recorded_at.replace(' ', 'T') + 'Z') / 1000, `${item.action} · ${item.actor} · ${item.detail}`])
+    ].sort((a,b) => a[0] - b[0]);
+    const controls = i.state === 'resolved' ? '' : `<form data-id="${i.id}"><label>نام مسئول یا یادداشت حل<input name="detail" maxlength="200"></label>${i.state === 'open' ? '<button name="action" value="acknowledge">تأیید مشاهده</button>' : ''}<button name="action" value="assign">ارجاع</button><button name="action" value="resolve">حل رخداد</button></form>`;
+    return `<details data-id="${i.id}"${opened.has(String(i.id)) ? ' open' : ''}><summary><bdi>M-${i.mission_id} / ${esc(i.robot_id)}</bdi> · ${incidentLabels[i.state]} · ${esc(time(i.detected_at))}</summary><p>${esc(e.origin)} ← ${esc(e.destination)} · مسئول: ${esc(i.assignee)}</p><p>آخرین موقعیت (${esc(r.position.x)}, ${esc(r.position.y)}) · باتری ${fa.format(r.battery)}٪ · ضربان ${esc(time(r.heartbeat_at))}</p><ol>${events.map(event => `<li>${esc(time(event[0]))} — ${esc(event[1])}</li>`).join('')}</ol>${controls}</details>`;
+  }).join('') || '<p>هنوز رخدادی ثبت نشده است.</p>';
+  const rows = data.missions.map(m => {
+    const p = m.preview;
+    const path = nodes => nodes.length ? `<bdi class="route">${nodes.map(esc).join(' → ')}</bdi>` : '—';
+    return `<tr><td><bdi>M-${m.id}</bdi> · ${esc(m.robot)}<br>${esc(m.origin)} ← ${esc(m.destination)}</td><td>${riskLabels[m.risk.level]}${m.risk.margin_minutes === null ? '' : ` · ${fa.format(m.risk.margin_minutes)} دقیقه`}<br><span class="muted">${list(m.risk.reasons, reason => reasons[reason])}</span></td><td>${routeLabels[p.status]}<br>اصلی: ${path(p.baseline)}<br>جایگزین: ${path(p.alternative)}<br><span class="muted">مانع: ${list(p.blockers, x => `${esc(x.node_id)} / ${esc(x.robot_id)} (${esc(time(x.held_until))})`)}</span></td></tr>`;
+  }).join('');
+  $('routes').innerHTML = rows ? `<p>${fa.format(data.missions.length)} از ${fa.format(data.active_missions)} مأموریت فعال</p><table><thead><tr><th>مأموریت</th><th>مهلت</th><th>وضعیت و مسیر</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>مأموریت فعالی در دسترس نیست.</p>';
+}
+async function refresh() {
+  if (loading) return;
+  loading = true; $('refresh').disabled = true;
+  try { render(await request('/api/pilot')); $('status').textContent = 'آخرین دریافت: ' + time(Date.now() / 1000); }
+  catch { $('status').textContent = 'دریافت ناموفق بود. دادهٔ قبلی ممکن است قدیمی باشد.'; }
+  finally { loading = false; $('refresh').disabled = false; }
+}
+$('refresh').onclick = refresh;
+$('incidents').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target, button = event.submitter;
+  if (!button) return;
+  const action = button.value, detail = form.elements.detail.value.trim();
+  if (action !== 'acknowledge' && !detail) { $('status').textContent = 'نام مسئول یا یادداشت حل را وارد کنید.'; form.elements.detail.focus(); return; }
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(el => {el.disabled = true;});
+  try { await request('/api/pilot/incidents', {id:Number(form.dataset.id),action,detail}); await refresh(); }
+  catch { $('status').textContent = 'ثبت ناموفق بود؛ صندوق را تازه‌سازی کنید.'; }
+  finally { buttons.forEach(el => {el.disabled = false;}); }
+});
+$('orderForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.target.querySelector('button'); button.disabled = true;
+  try {
+    const result = await request('/api/pilot/order-lab', Object.fromEntries(new FormData(event.target)));
+    $('orderResult').innerHTML = `<b>${orderLabels[result.status]}</b> · <bdi>${esc(result.order.orderId)}</bdi><ol>${result.events.map(e => `<li>${orderLabels[e.status]} · ${fa.format(e.elapsed_ms)} میلی‌ثانیهٔ مجازی</li>`).join('')}</ol>`;
+  } catch { $('orderResult').textContent = 'تمرین ناموفق بود.'; }
+  finally { button.disabled = false; }
+});
+refresh();
+</script></body></html>
