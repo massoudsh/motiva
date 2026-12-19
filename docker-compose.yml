@@ -25,6 +25,8 @@ services:
       - "${MOTIVA_LANDING_PORT:-8080}:80"
     volumes:
       - ./landing:/usr/share/nginx/html:ro
+      - ./landing/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./app/assets:/srv/motiva-assets:ro
 
   # Target MVP stack from ADR-001. The prototype does not read from these yet;
   # start them with: docker compose --profile platform up -d

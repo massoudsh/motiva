@@ -25,8 +25,8 @@
 گرادیان امضا: `linear-gradient(135deg, #22D3EE 0%, #6366F1 100%)`
 
 ## تایپوگرافی
-- فارسی: Vazirmatn (بدنه و UI)
-- لاتین: Inter/Poppins (وردمارک و اعداد فنی)
+- وب فارسی و لاتین: Vazirmatn متغیر محلی (`33.003`، OFL) با Tahoma جایگزین؛ `app/assets/typography.css` بین لندینگ و داشبورد مشترک است.
+- لاتین در متن فارسی: `bdi` با جهت چپ‌به‌راست؛ فاصلهٔ حروف فقط برای وردمارک لاتین. فونت Inter/Poppins برای سایر مواد ارائه بدون تغییر است.
 
 ## لوگو
 فایل: `brand/motiva-logo.svg` — گره مرکزی با مسیرهای منحنی جدا شونده، تداعی‌کننده حرف M/م.
@@ -40,5 +40,5 @@
 ## منابع کد
 - `brand/motiva-brand-identity.md` — سند کامل مرجع
 - `brand/motiva-logo.svg` — فایل لوگو
-- `landing/index.html` — پیاده‌سازی در لندینگ (کلاس‌های Tailwind: `bg-ink`, `text-signal`, `bg-action` و مشابه)
+- `landing/styles.css` — پیاده‌سازی پالت و سلسله‌مراتب تایپوگرافی وب
 - `pitch/motiva-pitch-deck.html` — پیاده‌سازی در پیچ‌دک (CSS variables: `--accent`, `--accent2`, `--motion`)

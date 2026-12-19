@@ -586,10 +586,16 @@ class Handler(BaseHTTPRequestHandler):
             self.get_charge_plan(charge_get.group(1))
             return
         self.path = path
-        if self.path == "/":
-            body = (Path(__file__).parent / "index.html").read_bytes()
+        web_files = {
+            "/": ("index.html", "text/html; charset=utf-8"),
+            "/assets/typography.css": ("assets/typography.css", "text/css; charset=utf-8"),
+            "/assets/vazirmatn-v33.003.woff2": ("assets/vazirmatn-v33.003.woff2", "font/woff2"),
+        }
+        if self.path in web_files:
+            filename, content_type = web_files[self.path]
+            body = (Path(__file__).parent / filename).read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

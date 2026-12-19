@@ -58,12 +58,15 @@ FMCG و خودروسازی · فولاد و معدن · دارو و لجستیک
 
 ```
 brand/     هویت بصری — لوگو، پالت رنگ، تایپوگرافی، لحن برند
-landing/   صفحه فرود محصول (index.html)
+landing/   صفحهٔ فرود محصول، CSS محلی و تنظیمات nginx
 app/       داشبورد عملیات و API محلی fleet (prototype)
 pitch/     سورس HTML پیچ‌دک قابل ویرایش
 outputs/   خروجی نهایی پیچ‌دک (PDF و PPTX)
 docs/wiki/ ویکی دانش زنده پروژه (overview، roadmap، entityها)
 ```
+
+مقایسهٔ وب و تایپوگرافی رقبا و دلیل انتخاب طراحی جدید: [بنچمارک وب موجک](docs/web-design-benchmark.md).
+برای میزبانی استاتیک خارج از Compose، ساختار `landing/` و `app/assets/` را نسبت به هم حفظ کنید تا فونت مشترک بارگذاری شود.
 
 ## Docker
 

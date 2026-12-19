@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
     && chown motiva:motiva /data
 
 COPY app/server.py app/navigation.py app/integration.py app/vda5050.py app/dispatch.py app/traffic.py app/charging.py app/queueing.py app/analytics.py app/pilot.py app/vda_sim.py app/index.html ./
+COPY app/assets/ ./assets/
 
 USER motiva
 VOLUME ["/data"]
