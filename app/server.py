@@ -20,6 +20,7 @@ import vda5050
 import analytics
 import queueing
 import shift_lab
+import facility_lab
 import order_lab
 import pilot
 
@@ -521,7 +522,8 @@ class Handler(BaseHTTPRequestHandler):
             self.get_charge_plan(charge_get.group(1))
             return
         self.path = path
-        pages = {"/": "index.html", "/shift-lab": "shift-lab.html", "/pilot": "pilot.html"}
+        pages = {"/": "index.html", "/shift-lab": "shift-lab.html", "/pilot": "pilot.html",
+                 "/facility-lab": "facility-lab.html"}
         if self.path in pages:
             page = pages[self.path]
             body = Path(__file__).with_name(page).read_bytes()
@@ -556,6 +558,8 @@ class Handler(BaseHTTPRequestHandler):
             self.get_pilot()
         elif self.path == "/api/shift-lab":
             self.get_shift_lab(parse_qs(self.query_string, keep_blank_values=True))
+        elif self.path == "/api/facility-lab":
+            self.get_facility_lab(self.query_string)
         else:
             self._send(404, {"error": "route_not_found"})
 
@@ -799,6 +803,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(422, {"error": "invalid_bays"})
             return
         self._send(200, shift_lab.snapshot(site, int(step), int(bays)))
+
+    def get_facility_lab(self, query: str) -> None:
+        try:
+            params = parse_qs(query, keep_blank_values=True, max_num_fields=2)
+        except ValueError:
+            params = {"invalid": []}
+        if set(params) - {"scenario", "lift_slots"} or any(len(values) != 1 for values in params.values()):
+            self._send(422, {"error": "invalid_facility_parameters"})
+            return
+        scenario = params.get("scenario", ["lift-outage"])[0]
+        slots = params.get("lift_slots", ["1"])[0]
+        if scenario not in facility_lab.SCENARIOS or slots not in ("1", "2"):
+            self._send(422, {"error": "invalid_facility_scenario"})
+            return
+        self._send(200, facility_lab.snapshot(scenario, int(slots)))
 
     def get_pilot(self) -> None:
         now = time.time()

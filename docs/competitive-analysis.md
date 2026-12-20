@@ -61,6 +61,23 @@ Open `/shift-lab` from the operations dashboard. These five patterns were select
 
 At the blockage checkpoint in Atlas (Tehran), all three jobs are late if the operator waits eight minutes, versus none with the detour. In Sepehr (Shiraz), waiting two minutes gets all three jobs done on time, versus two with the detour. The verdict minimizes total lateness. Snapshots are deterministic and separate from live data; each models a fresh queue processed serially at one minute per edge, without return travel or parallel traffic. Changing charger capacity does not change the route forecast.
 
+## Facility Lab — shared equipment and capacity
+
+The design uses four public vendor sources. These are product descriptions, not independently verified trials or a ranking:
+
+| Vendor | Public capability relevant to the rehearsal |
+|---|---|
+| [Tonb Soft (Iran)](https://en.tonbsoft.com/products/robotics) | Fleet coordination with doors, lifts and conveyors; API intake from WMS. |
+| [Megamachine (Iran)](https://www.megamachinegroup.com/products/mobile-robot-industrial-iran/) | AMR/AGV material flow between warehouses and production lines, with fleet visibility. This source does not establish a simulator. |
+| OTTO (international) | [Facility integration](https://ottomotors.com/blog/fleet-manager-capabilities-for-amr-scaling) describes queuing and conveyor handoffs. [OTTO Simulation](https://ottomotors.com/simulation/) describes testing throughput and layout options before deployment. |
+| [MiR Fleet (international)](https://mobile-industrial-robots.com/products/software/mir-fleet) | Task prioritization and configurable elevator integration for multi-floor operations. |
+
+Motiva's `/facility-lab` isolates a specific pilot question: **will changing queue policy or adding upstream capacity help more when a shared resource stops?** It models six fictional loads, three equipment types, three scenarios, two lift capacities and two non-preemptive queue policies. Operators can replay equipment occupancy and queue lengths, read per-order finish and lateness, and compare the other lift capacity under the same scenario and policy.
+
+With a single lift slot and the lift outage, earliest-deadline-first finishes all six on time instead of five, eliminating five late-minutes but finishing the last order at minute 29 instead of 26. With the conveyor outage and FIFO, increasing capacity from one lift slot to two raises total lateness from 14 to 17 minutes, without changing the last finish. This shows an interaction in the fixture, not a general capacity rule.
+
+The outage is announced to the model in advance, is half-open (`[start, end)`), and affects every slot of the named equipment. An operation cannot start if it would overlap that outage; it is not interrupted mid-service. Waiting is counted from entry to the equipment queue until service starts. The outage component measures overlap with the unavailability window, not all wait caused by the outage. There is no travel-time, robot-count, equipment-control or PLC model, nor operational database access.
+
 ## Honest limitations
 
 - Zone speed limits are stored and audited but not enforced; only `restricted` changes routing today, and the API response says so.

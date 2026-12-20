@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موجَک | آزمایشگاه تجهیزات</title>
+<style>
+:root{color-scheme:dark;--bg:#09171d;--panel:#10262d;--line:#36555e;--text:#edf8f7;--muted:#bad0d4;--accent:#8ff0dc;--warn:#ffd692}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.8 Tahoma,Arial,sans-serif}main{max-width:1120px;padding:24px;margin:auto}h1{font-size:clamp(24px,6vw,42px);line-height:1.4}h1,h2,h3,p{margin:0 0 9px}a{color:var(--accent)}header,form,.controls{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}form,.controls{justify-content:start}label{display:grid;gap:4px}select,button{font:inherit;background:#173940;border:1px solid var(--line);border-radius:8px;color:inherit;padding:5px 12px;min-height:44px}button{cursor:pointer}button:disabled,fieldset:disabled{opacity:.7}input{accent-color:var(--accent);width:min(300px,75vw);min-height:32px;margin:0}fieldset{border:0;margin:0;padding:0;min-width:0}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.panel{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-block:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.card{padding:14px;border:1px solid var(--line);border-radius:12px}.muted{color:var(--muted)}.badge{color:var(--warn)}.metric{color:var(--accent);font-size:24px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:34rem}th,td{text-align:start;border-block-end:1px solid var(--line);padding:8px}.late{color:var(--warn)}@media(max-width:600px){main{padding:14px}}
+</style>
+</head>
+<body><main>
+<header><div><p class="badge">شبیه‌سازی · دادهٔ ساختگی</p><h1>آزمایشگاه تجهیزات</h1></div><nav aria-label="صفحه‌های عملیات"><a href="/">مرکز عملیات</a> · <a href="/shift-lab">آزمایشگاه شیفت</a> · <a href="/pilot">میز سرشیفت</a></nav></header>
+<p>اگر بالابر از دسترس خارج شود، کدام بار پشت صف می‌ماند؟ یک سناریو را با دو روش نوبت‌دهی اجرا کنید و اثرش را تا سطح هر مأموریت ببینید.</p>
+<section class="panel" aria-labelledby="scenarioTitle">
+<h2 id="scenarioTitle">۱. سناریو را تنظیم کنید</h2>
+<form id="settings"><label>وضعیت تجهیزات<select name="scenario"><option value="lift-outage">توقف بالابر</option><option value="belt-outage">توقف نوار نقاله</option><option value="normal">جریان عادی</option></select></label><label>ظرفیت موازی بالابر<select name="lift_slots"><option value="1">یک جایگاه</option><option value="2">دو جایگاه</option></select></label><button>اجرای مقایسه</button></form>
+<p id="status" role="status" class="muted"></p>
+</section>
+<div id="results" hidden>
+<section class="panel"><h2>۲. نتیجهٔ دو روش نوبت‌دهی</h2><p id="outage" class="badge"></p><p id="verdict"></p><div id="scorecards" class="grid"></div></section>
+<section class="panel"><h2>۳. گلوگاه را بازپخش کنید</h2>
+<div class="controls"><label>روش نوبت‌دهی<select id="policy"><option value="fifo">ترتیب ورود به صف تجهیز</option><option value="deadline">نزدیک‌ترین مهلت تحویل</option></select></label><label for="minute">دقیقهٔ بازپخش: <output id="minuteValue" for="minute">۰</output><input id="minute" type="range" min="0" max="0" value="0"></label></div>
+<div id="equipment" class="grid"></div>
+<div class="scroll" tabindex="0" role="region" aria-label="جدول مأموریت‌ها"><table><thead><tr><th scope="col">بار</th><th scope="col">وضعیت در این دقیقه</th><th scope="col">مهلت</th><th scope="col">اتمام پیش‌بینی‌شده</th><th scope="col">دیرکرد</th></tr></thead><tbody id="jobs"></tbody></table></div>
+</section>
+<p class="muted">همهٔ زمان‌ها دقیقهٔ مجازی‌اند. مدل ظرفیت تجهیزات مشترک را می‌سنجد؛ زمان سفر، ازدحام ربات‌ها و اتصال به تجهیزات واقعی را مدل نمی‌کند. اگر بالابر متوقف شود، توقف روی هر دو جایگاه اعمال می‌شود.</p>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fa = new Intl.NumberFormat('fa-IR');
+const n = value => fa.format(value);
+const labels = {fifo:'ترتیب ورود به صف تجهیز', deadline:'نزدیک‌ترین مهلت تحویل'};
+let data;
+function node(tag, value, className = '') {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  if (className) el.className = className;
+  return el;
+}
+function card(title, ...children) {
+  const el = node('article', '', 'card');
+  el.append(node('h3', title), ...children);
+  return el;
+}
+function showScores() {
+  const {plans, outage, equipment} = data;
+  $('outage').textContent = outage ? `${equipment[outage.equipment]} از دقیقهٔ ${n(outage.start)} تا ${n(outage.end)} خارج از دسترس است.` : 'همهٔ تجهیزات در دسترس‌اند.';
+  const delta = plans.fifo.total_late - plans.deadline.total_late;
+  $('verdict').textContent = delta === 0 ? 'مجموع دیرکرد دو روش برابر است؛ تعداد تحویل به‌موقع و زمان اتمام را هم مقایسه کنید.' : `${labels[delta > 0 ? 'deadline' : 'fifo']} مجموع دیرکرد را ${n(Math.abs(delta))} دقیقه کمتر می‌کند.`;
+  $('scorecards').replaceChildren(...Object.entries(plans).map(([key, p]) => card(labels[key],
+    node('p', `${n(p.on_time)} از ${n(p.jobs.length)} به‌موقع`, 'metric'),
+    node('p', `مجموع دیرکرد: ${n(p.total_late)} دقیقه · آخرین اتمام: دقیقهٔ ${n(p.last_finish)}`),
+    node('p', `بیشترین انتظار: ${equipment[p.bottleneck] ?? 'بدون انتظار'}`, 'muted'),
+    node('p', `با ${n(data.alternative_capacity.lift_slots)} جایگاه بالابر: ${n(data.alternative_capacity.scores[key].total_late)} دقیقه دیرکرد · آخرین اتمام: دقیقهٔ ${n(data.alternative_capacity.scores[key].last_finish)}`, 'muted'))));
+}
+function replay() {
+  if (!data) return;
+  const minute = Number($('minute').value), plan = data.plans[$('policy').value];
+  $('minuteValue').textContent = n(minute);
+  $('minute').setAttribute('aria-valuetext', `دقیقهٔ ${n(minute)}`);
+  const visits = plan.jobs.flatMap(job => job.steps.map(step => ({...step, job:job.id})));
+  $('equipment').replaceChildren(...plan.equipment_metrics.map(metric => {
+    const key = metric.equipment, o = data.outage;
+    const active = visits.filter(s => s.equipment === key && s.start <= minute && minute < s.end);
+    const queued = visits.filter(s => s.equipment === key && s.arrived <= minute && minute < s.start);
+    const offline = o?.equipment === key && o.start <= minute && minute < o.end;
+    return card(data.equipment[key], node('p', offline ? 'خارج از دسترس' : `${n(active.length)} از ${n(data.capacity[key])} جایگاه در حال کار`, offline ? 'late' : ''),
+      node('p', `${n(queued.length)} بار در صف`),
+      node('p', `انتظار کل: ${n(metric.wait)} · هم‌زمان با توقف: ${n(metric.unavailable_wait)} دقیقه`, 'muted'));
+  }));
+  $('jobs').replaceChildren(...plan.jobs.map(job => {
+    const step = job.steps.find(s => s.arrived <= minute && minute < s.end);
+    const state = minute < job.release ? 'هنوز وارد نشده' : minute >= job.finish ? 'تکمیل‌شده' :
+      `${step.start <= minute ? 'در حال کار با' : 'در صف'} ${data.equipment[step.equipment]}`;
+    const tr = node('tr', ''), title = node('th', `${job.name} · `), id = node('bdi', job.id);
+    title.scope = 'row'; title.append(id);
+    tr.append(title, node('td', state), node('td', n(job.due)), node('td', n(job.finish)), node('td', n(job.late), job.late ? 'late' : ''));
+    return tr;
+  }));
+}
+async function load() {
+  const form = $('settings'), button = form.querySelector('button');
+  button.disabled = true;
+  $('results').hidden = true;
+  $('status').textContent = 'در حال اجرای مقایسه…';
+  try {
+    const response = await fetch('/api/facility-lab?' + new URLSearchParams(new FormData(form)),
+      {cache:'no-store', signal:AbortSignal.timeout(8000)});
+    if (!response.ok) throw new Error(String(response.status));
+    data = await response.json();
+    $('minute').max = Math.max(...Object.values(data.plans).map(p => p.last_finish));
+    $('minute').value = data.outage?.start ?? 0;
+    showScores(); replay();
+    $('results').hidden = false;
+    $('status').textContent = `نتیجهٔ ${data.name} · ${n(data.capacity.lift)} جایگاه بالابر`;
+  } catch { $('status').textContent = 'اجرای مقایسه ناموفق بود. دوباره تلاش کنید.'; }
+  finally { button.disabled = false; }
+}
+$('settings').addEventListener('submit', event => {event.preventDefault(); if (!$('settings').querySelector('button').disabled) load();});
+$('policy').addEventListener('change', replay);
+$('minute').addEventListener('input', replay);
+load();
+</script>
+</body></html>
