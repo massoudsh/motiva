@@ -36,6 +36,10 @@ UNASSIGNED_ROBOT = "تخصیص خودکار"
 MISSION_COLUMNS = "id, origin, destination, robot, status, started_at"
 SIM_ROBOTS = frozenset(filter(None, os.environ.get("MOTIVA_VDA_SIM_ROBOTS", "").split(",")))
 ROBOT_STATUSES = {"moving", "waiting", "charging", "offline"}
+STATIC_ASSETS = {
+    "/assets/unitree-go2.png": ("unitree-go2.png", "image/png"),
+    "/assets/unitree-g1.jpg": ("unitree-g1.jpg", "image/jpeg"),
+}
 SEED_MISSIONS = (
     (2048, "انبار مواد اولیه", "خط تولید A", "R-07", "done", "10:24"),
     (2047, "خط تولید B", "بسته‌بندی", "R-12", "running", "10:29"),
@@ -597,6 +601,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path in STATIC_ASSETS:
+            filename, content_type = STATIC_ASSETS[self.path]
+            try:
+                body = (Path(__file__).parent / "assets" / filename).read_bytes()
+            except OSError:
+                self._send(404, {"error": "asset_not_found"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400")
             self.end_headers()
             self.wfile.write(body)
         elif self.path == "/api/health":

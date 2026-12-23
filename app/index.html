@@ -14,13 +14,39 @@
     .brand,h1,h2{font-weight:800}.brand small{font-weight:600;letter-spacing:.05em}
     .value,td{font-variant-numeric:tabular-nums}
   </style>
+  <style>
+    .demo-section{margin:22px 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#17243a 0%,#101827 62%,#111827 100%)}
+    .demo-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:22px 24px;border-bottom:1px solid var(--line)}
+    .demo-kicker{color:var(--cyan);font:700 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase}
+    .demo-intro h2{font-size:23px;margin-top:4px}.demo-intro p{max-width:660px;color:var(--muted);margin:5px 0 0}
+    .demo-badge{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;border:1px solid #236253;border-radius:999px;padding:5px 11px;color:var(--green);font-size:12px;background:#0f2927}
+    .demo-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
+    .demo-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px}
+    .demo-model{min-width:0;border:1px solid #35435b;border-radius:13px;background:#111b2b;overflow:hidden;transition:border-color .2s,transform .2s,box-shadow .2s}
+    .demo-model[aria-current="true"]{border-color:var(--cyan);box-shadow:0 0 0 1px #22d3ee33,0 16px 38px #0003;transform:translateY(-2px)}
+    .demo-media{height:clamp(190px,24vw,300px);position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 62%,#29405c 0,transparent 58%),linear-gradient(135deg,#18263a,#0d1421)}
+    .demo-media::after{content:"";position:absolute;inset:auto 10% 18px;height:1px;background:linear-gradient(90deg,transparent,#22d3ee99,transparent)}
+    .demo-media img{width:100%;height:100%;object-fit:contain;padding:12px;transition:transform .35s}.demo-model:hover .demo-media img{transform:scale(1.035)}
+    .demo-media.g1{background:radial-gradient(ellipse at 50% 72%,#57627c 0,#30394d 45%,#20283a 100%)}
+    .demo-media.g1 img{padding:0 26px;object-fit:cover;object-position:center 42%;mix-blend-mode:screen}
+    .demo-type{position:absolute;z-index:1;top:14px;inset-inline-start:14px;padding:4px 9px;border:1px solid #ffffff36;border-radius:999px;background:#0b1220b8;color:#dbeafe;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
+    .demo-copy{padding:16px 18px 18px}.demo-title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.demo-title-row h3{margin:0;color:#fff;font-size:23px;direction:ltr;text-align:left}.demo-model-code{color:var(--muted);font:12px ui-monospace,SFMono-Regular,Menlo,monospace;direction:ltr}
+    .demo-copy p{color:#bdc9db;margin:7px 0 14px}.demo-tags{display:flex;flex-wrap:wrap;gap:7px}.demo-tags span{border:1px solid #3a4b64;border-radius:7px;padding:3px 9px;color:#cbd5e1;font-size:12px}
+    .demo-card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.demo-card-actions a{font-size:12px;text-decoration:none}.demo-card-actions .button{padding:7px 12px;min-height:38px}
+    .demo-console{margin:0 18px 18px;border:1px solid #34445c;border-radius:12px;background:#0c1421;overflow:hidden}
+    .demo-console-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid #27364b}.demo-console-head strong{font-size:14px}.demo-console-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;padding:15px 16px}
+    .demo-step-label{color:var(--muted);font-size:13px}.demo-track{display:flex;direction:ltr;gap:5px;margin-top:9px}.demo-track i{height:4px;flex:1;background:#283548;border-radius:8px;transition:background .25s}.demo-track i.active{background:var(--cyan);box-shadow:0 0 9px #22d3ee66}
+    .demo-controls{display:flex;gap:8px;flex-wrap:wrap}.demo-controls .button{min-height:40px;padding:7px 13px}.demo-footnote{margin:0;padding:0 16px 14px;color:#95a5bc;font-size:12px}
+    @media(max-width:760px){.demo-intro{align-items:flex-start;flex-direction:column;padding:18px}.demo-models{grid-template-columns:1fr;padding:12px}.demo-console{margin:0 12px 12px}.demo-console-body{grid-template-columns:1fr}.demo-controls{justify-content:flex-start}.demo-media{height:240px}}
+    @media(prefers-reduced-motion:reduce){.demo-model,.demo-media img,.demo-track i{transition:none}}
+  </style>
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">موجَک <small lang="en"><bdi dir="ltr">MOTIVA OPERATIONS</bdi></small></div>
-    <nav class="nav" aria-label="ناوبری اصلی"><a href="#overview">نمای کلی</a><a href="#fleet">ناوگان</a><a href="#mapSection">نقشه</a><a href="#missions">مأموریت‌ها</a><a href="#queue">صف کار</a><a href="#analytics">تحلیل</a><a href="#audit">ممیزی</a></nav>
+    <nav class="nav" aria-label="ناوبری اصلی"><a href="#overview">نمای کلی</a><a href="#robotDemo">دموی ربات‌ها</a><a href="#fleet">ناوگان</a><a href="#mapSection">نقشه</a><a href="#missions">مأموریت‌ها</a><a href="#queue">صف کار</a><a href="#analytics">تحلیل</a><a href="#audit">ممیزی</a></nav>
     <p class="muted">نسخهٔ آزمایشی محلی<br>اتصال به ربات و سامانهٔ انبارِ محل نیازمند اعتبارسنجی پایلوت است.</p>
   </aside>
   <main class="main" id="main" tabindex="-1">
@@ -33,6 +59,27 @@
       <div class="card kpi"><div class="muted">مأموریت‌های فعال</div><div class="value" id="activeMissions">—</div><div class="muted">تمام مأموریت‌های در صف و در حال اجرا</div></div>
       <div class="card kpi"><div class="muted">میانگین باتری ثبت‌شده</div><div class="value" id="averageBattery">—</div><div class="muted">بر اساس آخرین تله‌متری ذخیره‌شده</div></div>
       <div class="card kpi"><div class="muted">اتصال WMS / ERP</div><div class="value">—</div><div class="muted">هنوز پیاده‌سازی نشده</div></div>
+    </section>
+    <section class="demo-section" id="robotDemo" aria-labelledby="robotDemoTitle">
+      <header class="demo-intro">
+        <div><div class="demo-kicker">MOTIVA × UNITREE · ROBOT SHOWCASE</div><h2 id="robotDemoTitle">دموی ربات‌های خودران</h2><p>دو فرم رباتیک برای سناریوهای گوناگون کارخانه؛ ظاهر و معرفی محصول با الهام از صفحات رسمی Unitree.</p></div>
+        <span class="demo-badge">دموی محلی · بدون اتصال سخت‌افزار</span>
+      </header>
+      <div class="demo-models" aria-label="انتخاب ربات نمایشی">
+        <article class="demo-model" data-demo-card="go2">
+          <div class="demo-media"><span class="demo-type">QUADRUPED · INSPECTION</span><img src="/assets/unitree-go2.png" alt="ربات چهارپای Unitree Go2" width="1830" height="1600" loading="lazy"></div>
+          <div class="demo-copy"><div class="demo-title-row"><h3>Go2</h3><span class="demo-model-code">UNITREE / GO2</span></div><p>ربات چهارپا برای نمایش گشت و بازرسی متحرک در مسیرهای نمونهٔ کارخانه.</p><div class="demo-tags"><span>گشت محیطی</span><span>بازرسی مسیر</span><span>تله‌متری نمونه</span></div><div class="demo-card-actions"><a href="https://www.unitree.com/go2/" target="_blank" rel="noopener noreferrer">صفحهٔ رسمی Go2 ↗</a><button class="button demo-select" type="button" data-demo-model="go2" aria-pressed="true">انتخاب برای دمو</button></div></div>
+        </article>
+        <article class="demo-model" data-demo-card="g1">
+          <div class="demo-media g1"><span class="demo-type">HUMANOID · RESEARCH</span><img src="/assets/unitree-g1.jpg" alt="ربات انسان‌نمای Unitree G1" width="2740" height="1720" loading="lazy"></div>
+          <div class="demo-copy"><div class="demo-title-row"><h3>G1</h3><span class="demo-model-code">UNITREE / G1</span></div><p>ربات انسان‌نما برای نمایش تعامل و سناریوهای پژوهشی در محیط‌های ساخت‌یافته.</p><div class="demo-tags"><span>تعامل انسان‌نما</span><span>سناریوی پژوهشی</span><span>تله‌متری نمونه</span></div><div class="demo-card-actions"><a href="https://www.unitree.com/g1/" target="_blank" rel="noopener noreferrer">صفحهٔ رسمی G1 ↗</a><button class="button demo-select" type="button" data-demo-model="g1" aria-pressed="false">انتخاب برای دمو</button></div></div>
+        </article>
+      </div>
+      <div class="demo-console" aria-label="کنترل دموی محلی">
+        <div class="demo-console-head"><strong>سناریوی مأموریت نمایشی</strong><span class="pill" id="demoMode">Go2 · گشت محیط</span></div>
+        <div class="demo-console-body"><div><div class="demo-step-label" id="demoStatus" role="status" aria-live="polite">آمادهٔ شروع · انتخاب Go2</div><div class="demo-track" id="demoTrack" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div><div class="demo-controls"><button class="button primary" id="demoStart" type="button">اجرای دمو</button><button class="button" id="demoReset" type="button">بازنشانی</button></div></div>
+        <p class="demo-footnote">این دمو فقط در مرورگر اجرا می‌شود و هیچ فرمانی به ربات واقعی نمی‌فرستد. اتصال Unitree SDK 2 یا gateway سخت‌افزاری هنوز پیاده‌سازی نشده است.</p>
+      </div>
     </section>
     <div class="grid">
       <section class="card" id="mapSection" aria-labelledby="mapTitle"><div class="card-head"><h2 id="mapTitle">موقعیت‌های ثبت‌شده</h2><span class="muted">نقشه شماتیک</span></div><div class="map" role="img" aria-label="موقعیت ربات‌ها؛ جزئیات متنی در جدول ناوگان"><div class="robot-layer" id="robotLayer"></div></div><div class="map-note">مختصات نسبی ۰ تا ۱۰۰؛ این تصویر نقشه عملیاتی یا مسیر ناوبری نیست.</div></section>
@@ -310,6 +357,41 @@
   $('closeDialog').addEventListener('click', () => $('missionDialog').close());
   $('missionDialog').addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
   $('missionDialog').addEventListener('close', () => { if (dialogTrigger && document.contains(dialogTrigger)) dialogTrigger.focus(); dialogTrigger = null; });
+  const demoScenarios = {
+    go2: {name:'Go2 · گشت محیط', steps:['آماده‌سازی مسیر','حرکت به نقطهٔ بازرسی','ثبت مشاهدهٔ نمایشی','بازگشت به ایستگاه']},
+    g1: {name:'G1 · تعامل پژوهشی', steps:['آماده‌سازی سناریو','ورود به محدودهٔ نمایش','اجرای تعامل نمایشی','پایان سناریو']}
+  };
+  let demoModel = 'go2', demoStep = -1, demoTimer = null;
+  function renderDemo() {
+    const scenario = demoScenarios[demoModel];
+    $('demoMode').textContent = scenario.name;
+    $('demoTrack').querySelectorAll('i').forEach((step, index) => step.classList.toggle('active', index <= demoStep));
+    $('demoStatus').textContent = demoStep < 0 ? `آمادهٔ شروع · انتخاب ${demoModel.toUpperCase()}` : demoStep >= scenario.steps.length ? 'سناریوی نمایشی به پایان رسید.' : scenario.steps[demoStep];
+    $('demoStart').textContent = demoTimer ? 'مکث دمو' : demoStep >= scenario.steps.length ? 'اجرای دوباره' : demoStep >= 0 ? 'ادامهٔ دمو' : 'اجرای دمو';
+    document.querySelectorAll('[data-demo-model]').forEach(button => {
+      const selected = button.dataset.demoModel === demoModel;
+      button.setAttribute('aria-pressed', String(selected));
+      document.querySelector(`[data-demo-card="${button.dataset.demoModel}"]`).setAttribute('aria-current', selected ? 'true' : 'false');
+    });
+  }
+  function stopDemo() { if (demoTimer) clearInterval(demoTimer); demoTimer = null; }
+  document.querySelectorAll('[data-demo-model]').forEach(button => button.addEventListener('click', () => {
+    stopDemo(); demoModel = button.dataset.demoModel; demoStep = -1; renderDemo();
+  }));
+  $('demoStart').addEventListener('click', () => {
+    if (demoTimer) { stopDemo(); renderDemo(); return; }
+    const steps = demoScenarios[demoModel].steps;
+    if (demoStep >= steps.length) demoStep = -1;
+    demoStep += 1; renderDemo();
+    if (demoStep >= steps.length) return;
+    demoTimer = setInterval(() => {
+      demoStep += 1;
+      if (demoStep >= steps.length) stopDemo();
+      renderDemo();
+    }, 1700);
+  });
+  $('demoReset').addEventListener('click', () => { stopDemo(); demoStep = -1; renderDemo(); });
+  renderDemo();
   refreshOverview();
   setInterval(() => { if (!document.hidden && !$('missionDialog').open && !$('timelineDialog').open && !submitting && !document.activeElement?.closest('#missions')) refreshOverview(); }, 15000);
 </script>
