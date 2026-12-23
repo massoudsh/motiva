@@ -91,18 +91,18 @@ docker build -t motiva:local .
 docker run --rm -p 8787:8787 -v motiva-data:/data motiva:local
 ```
 
-Optional target-stack services (not consumed by the prototype yet):
+Optional target-stack services (not consumed by the prototype yet and not published on the host):
 
 ```bash
 docker compose --profile platform up -d
 ```
 
-| URL / port | Service |
-|---|---|
-| localhost:5432 | TimescaleDB (`motiva` / `motiva`) |
-| localhost:1883, localhost:8083 | EMQX MQTT and WebSocket |
-| http://localhost:18083 | EMQX dashboard |
-| http://localhost:8081 | Keycloak admin console |
+The platform services publish no host ports, so starting them does not collide with an existing Postgres on 5432, an MQTT broker on 1883, or Keycloak on 8081. They are reachable only from other containers on the Compose network. When the app starts using them, add explicit port mappings, for example:
+
+```yaml
+ports:
+  - "127.0.0.1:55432:5432"
+```
 
 Operational commands:
 

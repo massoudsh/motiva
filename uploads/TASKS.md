@@ -96,11 +96,6 @@ Repos are independent — tasks can be executed in any repo order. Priorities:
 - Actions: delete `.gitmodules` (or properly `git submodule add`); add CI: Node job (`cd app && npm ci && npm test` — 6 test files, mock-based) + Python smoke (`py_compile stt-service/server.py`, avoid torch install).
 - Done when: `git submodule status` clean on fresh clone; CI green.
 
-### [P1-10] sakhtban — CI + lint tooling
-- 9 pure-unit test files, no CI. `frontend` has `"lint": "next lint"` but no eslint packages → fails on fresh clone.
-- Actions: CI with three jobs (backend pytest, frontend build, mobile typecheck); add `eslint` + `eslint-config-next` or remove the lint script; add `backend/Dockerfile` + root `docker-compose.yml` (api + postgres 16, healthcheck).
-- Done when: all CI jobs green; `npm run lint` exits 0 non-interactively; `docker compose config` validates.
-
 ### [P1-11] mizan-legal-copilot — CI + tests + upload guard
 - 2 tests exist, never run in CI (no `.github/`). Upload handler buffers the full body before the 15MB check in `backend/app/main.py`.
 - Actions: (a) CI (Python 3.11 + pytest); (b) `test_api.py` (401/400/413/422/200 paths) + `test_document_parser.py`; (c) reject on `Content-Length`/`file.size` before `await file.read()`; (d) add Dockerfile + compose with `/health` check; (e) `backend/requirements-dev.txt`.
@@ -164,7 +159,7 @@ Repos are independent — tasks can be executed in any repo order. Priorities:
 - Done when: `grep -ri prisma frontend/ docs/` returns 0 and `npm run build` succeeds; README matches compose services.
 
 ### [P2-7] Junk-eviction sweep (multiple repos)
-The same `uploads/Obsidian-RECIPE.md` artifact is committed in vamgar, catalogueyar, sudban, negotia (and variants elsewhere). `outputs/` build artifacts are committed in vafa-copilot (560KB pitch-deck PDF), negotia (9.5KB zip), sakhtban (`outputs/sakhtban-onepager.md`).
+The same `uploads/Obsidian-RECIPE.md` artifact is committed in vamgar, catalogueyar, sudban, negotia (and variants elsewhere). `outputs/` build artifacts are committed in vafa-copilot (560KB pitch-deck PDF) and negotia (9.5KB zip).
 - Action per repo: `git rm -r` the dir, add `uploads/` + `outputs/` to `.gitignore`, relocate anything worth keeping (e.g. decks → GitHub Releases).
 - Done when: `git ls-files | grep -E 'uploads/|outputs/'` is empty per repo.
 
@@ -173,7 +168,7 @@ Repos with no LICENSE (several publicly implying/claiming MIT in READMEs):
 - **pishbin** — README section claims MIT, no file (public). Highest priority of this group.
 - **TabibYar** — badge says `license-TBD`.
 - **Didebaan** — public, no license, settings say Proprietary.
-- vafa-copilot, nabz, vamgar, sudban, sakhtban, bartakht, Hamgam (public!), mizan-legal-copilot, Granovo, moodist, Nabze-Shahr, motiva, rakhsha, DesignDecide, Banna, Matyab, mand, tippet, peimaneh, cargo-IQ, CMI_Detection.
+- vafa-copilot, nabz, vamgar, sudban, bartakht, Hamgam (public!), mizan-legal-copilot, Granovo, moodist, Nabze-Shahr, motiva, rakhsha, DesignDecide, Banna, Matyab, mand, tippet, peimaneh, cargo-IQ, CMI_Detection.
 - Action: add MIT or Apache-2.0 (owner picks per repo; default Apache-2.0 to match catalogueyar/kijoon/sabzina), link from README, align any contradictory claims (shemronkebab README-vs-LICENSE, Didebaan settings).
 - Note: negotia LICENSE is an intentional proprietary "All Rights Reserved" — add `"license": "UNLICENSED"` to package.json files instead of changing it.
 - Done when: each repo's GitHub metadata reports a license (or UNLICENSED intent is machine-readable).

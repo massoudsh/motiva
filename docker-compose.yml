@@ -30,6 +30,8 @@ services:
 
   # Target MVP stack from ADR-001. The prototype does not read from these yet;
   # start them with: docker compose --profile platform up -d
+  # They publish no host ports, so they cannot collide with other local
+  # Postgres/MQTT/Keycloak instances. Add mappings only when needed.
   timescaledb:
     profiles: [platform]
     image: timescale/timescaledb:2.17.2-pg16
@@ -38,8 +40,6 @@ services:
       POSTGRES_DB: motiva
       POSTGRES_USER: motiva
       POSTGRES_PASSWORD: ${MOTIVA_DB_PASSWORD:-motiva-local-only}
-    ports:
-      - "${MOTIVA_DB_PORT:-5432}:5432"
     volumes:
       - timescale-data:/var/lib/postgresql/data
     healthcheck:
@@ -55,10 +55,6 @@ services:
     environment:
       EMQX_DASHBOARD__DEFAULT_USERNAME: motiva
       EMQX_DASHBOARD__DEFAULT_PASSWORD: ${MOTIVA_MQTT_DASHBOARD_PASSWORD:-motiva-local-only}
-    ports:
-      - "1883:1883"
-      - "8083:8083"
-      - "${MOTIVA_MQTT_DASHBOARD_PORT:-18083}:18083"
     volumes:
       - emqx-data:/opt/emqx/data
     healthcheck:
@@ -75,8 +71,6 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${MOTIVA_KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${MOTIVA_KEYCLOAK_PASSWORD:-motiva-local-only}
-    ports:
-      - "${MOTIVA_KEYCLOAK_PORT:-8081}:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
 
